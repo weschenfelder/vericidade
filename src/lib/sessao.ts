@@ -48,6 +48,7 @@ export const sessao = {
   definirPersona: (p: Persona | null) => gravar("persona", p),
   avaliou: () => ler<boolean>("avaliou", false),
   marcarAvaliou: () => gravar("avaliou", true),
+  desmarcarAvaliou: () => gravar("avaliou", false),
   simularLocalFalso: () => ler<boolean>("simularLocalFalso", false),
   definirSimularLocalFalso: (v: boolean) => gravar("simularLocalFalso", v),
   limpar: () => {

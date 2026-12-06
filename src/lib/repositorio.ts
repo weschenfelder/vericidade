@@ -226,7 +226,8 @@ let instancia: Repositorio | null = null;
 export function repositorio(): Repositorio {
   if (instancia) return instancia;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // O Supabase chama a chave pública de "publishable" (novos projetos) ou "anon" (antigos).
+  const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   instancia = url && chave ? criarRepoNuvem(createClient(url, chave, { auth: { persistSession: false } })) : repoLocal;
   return instancia;
 }

@@ -204,6 +204,9 @@ export default function AppCidadao() {
   async function apagarMeusDados() {
     if (!confirm("Apagar todos os seus relatos e avaliações de teste deste aparelho? Isso não pode ser desfeito.")) return;
     await repo.apagarMeusDados(segredo(), dispId);
+    // A avaliação também foi apagada: libera responder de novo.
+    sessao.desmarcarAvaliou();
+    setAvaliou(false);
     await carregar();
     mostrar("Seus dados de teste foram apagados.");
   }
