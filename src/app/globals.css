@@ -1,26 +1,57 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --color-marca: #1e4fa3;
+  --color-marca-escura: #163d80;
+  --color-marca-clara: #e8eefa;
+  --color-noite: #12295a;
+  --color-fundo: #f2f4f8;
+  --color-ok: #1f8a4c;
+  --color-ok-claro: #e3f4ea;
+  --color-alerta: #a86207;
+  --color-alerta-claro: #fdf1dc;
+  --color-perigo: #c53030;
+  --color-perigo-claro: #fde8e8;
+  --color-tinta: #1b2333;
+  --color-suave: #5b6476;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-fundo);
+  color: var(--color-tinta);
 }
+
+/* Protocolo nunca quebra no meio. */
+.protocolo {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  background: #e5e9f0;
+}
+
+.pino {
+  background: transparent;
+  border: none;
+}
+
+@keyframes pulso {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  70% { transform: scale(1.25); opacity: 0; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.anel-pulso { animation: pulso 1.6s ease-out infinite; }
+
+@keyframes subir {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.subir { animation: subir 0.22s ease-out; }
+
+.sem-barra::-webkit-scrollbar { display: none; }
+.sem-barra { scrollbar-width: none; }
