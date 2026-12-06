@@ -1,0 +1,7 @@
+:HL["/vericidade/_next/static/chunks/10c7mh0lpfqog.css","style"]
+:HL["/vericidade/_next/static/chunks/3iyo8a1z6lr1a.css","style"]
+:HL["/vericidade/_next/static/chunks/0oatxlhvxkx12.css","style"]
+:HL["/vericidade/_next/static/media/07c7676b89ed2778-s.p.2bn3s6zvc0dyp.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"painel","h":96,"c":"$Q2"}]]
+0:{"b":"JYybxqRqRPAYI98Z5nszc","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
