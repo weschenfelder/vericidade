@@ -114,10 +114,16 @@ export default function Mapa({ centro, zoom = 17, marcadores = [], circulos = []
       // Usa a versão mais recente de desenhar(): as props podem ter mudado
       // enquanto o Leaflet carregava.
       desenharAtual.current();
-      setTimeout(() => m.invalidateSize(), 50);
+      setTimeout(() => {
+        if (vivo && mapa.current === m) m.invalidateSize();
+      }, 50);
     })();
     return () => {
       vivo = false;
+      // Para animações pendentes antes de remover: sem isso o Leaflet ainda
+      // tenta mover o mapa já desmontado (erro "_leaflet_pos").
+      mapa.current?.stop();
+      mapa.current?.off();
       mapa.current?.remove();
       mapa.current = null;
       pinoArrastavel.current = null;
@@ -175,7 +181,7 @@ export default function Mapa({ centro, zoom = 17, marcadores = [], circulos = []
         ...marcadores.map((x) => [x.lat, x.lng] as [number, number]),
         ...(arrastavel ? [[arrastavel.lat, arrastavel.lng] as [number, number]] : []),
       ];
-      if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 18 });
+      if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 18, animate: false });
     }
   }
 

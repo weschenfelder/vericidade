@@ -1,18 +1,49 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActionIcon,
+  Affix,
+  Alert,
+  AppShell,
+  Avatar,
+  Badge,
+  Box,
+  Burger,
+  Button,
+  Divider,
+  Grid,
+  Group,
+  Image,
+  Modal,
+  NavLink,
+  Notification,
+  Paper,
+  Progress,
+  Radio,
+  Select,
+  SimpleGrid,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Textarea,
+  Timeline,
+  Title,
+  Tooltip,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import {
   ArrowLeft,
   BarChart3,
-  Ban,
   Camera,
   Check,
   CheckCircle2,
   Clock,
   ExternalLink,
   Inbox,
-  ListChecks,
   Map as MapaIcone,
   MapPin,
   Phone,
@@ -22,14 +53,11 @@ import {
   Search,
   Send,
   Settings,
-  ShieldCheck,
-  Timer,
-  Users,
   Wrench,
   X,
   XCircle,
 } from "lucide-react";
-import { Logo, SeloChip, StatusChip } from "@/components/ui";
+import { base, Bloco, BORDA, CabecalhoPagina, Marca, SELO, SeloBadge, StatusBadge } from "@/components/desktop/comum";
 import { CATEGORIAS, categoria, PONTOS_SENSIVEIS, protocolo, RAIO_AGRUPAMENTO, RUAS, SECRETARIAS } from "@/lib/dados";
 import { fotoDeExemplo } from "@/lib/foto";
 import { fluxo } from "@/lib/fluxo";
@@ -39,11 +67,12 @@ import { diasAte, fmtData, fmtDataHora, fmtDiaMes, fmtNum, prioridade } from "@/
 import type { Categoria, Ocorrencia, Selo } from "@/lib/tipos";
 import { useFotos } from "@/lib/useFotos";
 
-const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-slate-200" /> });
+const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <Skeleton h="100%" radius={0} /> });
 
 type Vista = "fila" | "detalhe" | "mapa" | "ordens" | "atendente";
-const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+type Acao = "recusar" | "encaminhar" | "aprovar";
 const corSelo = (s: Selo) => (s === "verificado" ? "#1f8a4c" : s === "em_analise" ? "#a86207" : "#c53030");
+const hora = (t: number) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 const MOTIVOS = [
   "Não é um problema de zeladoria urbana.",
@@ -63,14 +92,17 @@ export default function Painel() {
   const [fSelo, setFSelo] = useState<"" | Selo>("");
   const [fBairro, setFBairro] = useState("");
   const [busca, setBusca] = useState("");
-  const [modal, setModal] = useState<null | { tipo: "recusar" | "encaminhar" | "aprovar"; o: Ocorrencia }>(null);
+  const [modal, setModal] = useState<null | { tipo: Acao; o: Ocorrencia }>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [atualizado, setAtualizado] = useState<number>(0);
+  const [menuAberto, menu] = useDisclosure(false);
+  const timerAviso = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const mostrar = (m: string) => {
+  const mostrar = useCallback((m: string) => {
     setAviso(m);
-    setTimeout(() => setAviso(null), 2600);
-  };
+    if (timerAviso.current) clearTimeout(timerAviso.current);
+    timerAviso.current = setTimeout(() => setAviso(null), 2600);
+  }, []);
 
   const carregar = useCallback(async () => {
     try {
@@ -79,7 +111,7 @@ export default function Painel() {
     } catch {
       mostrar("Falha ao carregar os dados.");
     }
-  }, [repo]);
+  }, [repo, mostrar]);
 
   useEffect(() => {
     carregar();
@@ -103,9 +135,21 @@ export default function Painel() {
     mostrar(msg);
   }
 
+  const concluirComFoto = (o: Ocorrencia) =>
+    aplicar(
+      o,
+      async (x) => fluxo.concluir(x, (await fotoDeExemplo(x.categoria, true, Math.floor(Math.random() * 3))).dataUrl),
+      "Concluído. O cidadão foi notificado para confirmar.",
+    );
+
+  function ir(v: Vista) {
+    setVista(v);
+    menu.close();
+  }
+
   function abrir(o: Ocorrencia) {
     setSelId(o.id);
-    setVista("detalhe");
+    ir("detalhe");
   }
 
   const fila = lista.filter((o) => o.status === "em_triagem");
@@ -116,7 +160,7 @@ export default function Painel() {
     .filter((o) => !busca || o.protocolo.toLowerCase().includes(busca.toLowerCase().trim()))
     .sort((a, b) => prioridade(b).total - prioridade(a).total);
 
-  const menu: { v: Vista; nome: string; Icone: typeof Inbox; n?: number }[] = [
+  const itensMenu: { v: Vista; nome: string; Icone: typeof Inbox; n?: number }[] = [
     { v: "fila", nome: "Fila de triagem", Icone: Inbox, n: fila.length },
     { v: "mapa", nome: "Mapa", Icone: MapaIcone },
     { v: "ordens", nome: "Ordens de serviço", Icone: Wrench, n: ordens.length },
@@ -124,98 +168,12 @@ export default function Painel() {
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-fundo md:flex-row">
-      <aside className="flex shrink-0 flex-col bg-noite text-white md:sticky md:top-0 md:h-dvh md:w-60">
-        <div className="px-5 pb-4 pt-5">
-          <Logo claro />
-          <p className="mt-1 text-[11px] text-white/60">Painel da prefeitura · demonstração</p>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
-          {menu.map((m) => {
-            const ativo = vista === m.v || (m.v === "fila" && vista === "detalhe");
-            return (
-              <button
-                key={m.v}
-                onClick={() => setVista(m.v)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] ${ativo ? "bg-white/15 font-semibold" : "text-white/80 hover:bg-white/10"}`}
-              >
-                <m.Icone className="h-[18px] w-[18px]" />
-                <span className="flex-1 whitespace-nowrap">{m.nome}</span>
-                {m.n != null && <span className="rounded-full bg-white/20 px-2 text-[11px] font-semibold">{m.n}</span>}
-              </button>
-            );
-          })}
-          <a href={`${base}/resultados/`} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-white/80 hover:bg-white/10">
-            <BarChart3 className="h-[18px] w-[18px]" /> <span className="flex-1">Relatórios</span> <ExternalLink className="h-3.5 w-3.5 opacity-60" />
-          </a>
-          <span title="Fora do escopo do MVP" className="flex shrink-0 cursor-not-allowed items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-white/35">
-            <Settings className="h-[18px] w-[18px]" /> Configurações
-          </span>
-        </nav>
-        <div className="mt-auto hidden border-t border-white/10 px-5 py-4 text-[11.5px] md:block">
-          <p className="text-white/70">Ambiente de demonstração</p>
-          <p className="text-white/45">Sem vínculo com a Prefeitura de Maravilha</p>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-marca text-[11px] font-bold">CM</span>
-            <span>Servidor: Carlos M. <span className="text-white/50">(fictício)</span></span>
-          </div>
-        </div>
-      </aside>
-
-      <main className="min-w-0 flex-1">
-        <div className="bg-alerta-claro px-5 py-1.5 text-center text-[11.5px] text-alerta">
-          Demonstração acadêmica: qualquer pessoa com o link pode usar este painel. Todos os dados são fictícios.
-          {repo.modo === "local" && " Modo local: aparecem só os relatos feitos neste navegador."}
-        </div>
-
-        {vista === "fila" && (
-          <Fila
-            fila={fila}
-            filtrada={filtrada}
-            bairros={bairros}
-            filtros={{ fCat, fSelo, fBairro, busca }}
-            setFiltros={{ setFCat, setFSelo, setFBairro, setBusca }}
-            abrir={abrir}
-            agir={(tipo, o) => setModal({ tipo, o })}
-            atendente={() => setVista("atendente")}
-          />
-        )}
-        {vista === "detalhe" && sel && (
-          <Detalhe
-            o={sel}
-            todas={lista}
-            voltar={() => setVista("fila")}
-            agir={(tipo) => setModal({ tipo, o: sel })}
-            prorrogar={() => aplicar(sel, fluxo.prorrogar, "Prazo prorrogado por mais 30 dias.")}
-            iniciar={() => aplicar(sel, fluxo.iniciar, "Serviço iniciado.")}
-            concluir={() =>
-              aplicar(sel, async (x) => fluxo.concluir(x, (await fotoDeExemplo(x.categoria, true, Math.floor(Math.random() * 3))).dataUrl), "Concluído. O cidadão foi notificado para confirmar.")
-            }
-          />
-        )}
-        {vista === "mapa" && <VistaMapa lista={lista} abrir={abrir} />}
-        {vista === "ordens" && (
-          <Ordens
-            ordens={ordens}
-            abrir={abrir}
-            iniciar={(o) => aplicar(o, fluxo.iniciar, "Serviço iniciado.")}
-            concluir={(o) =>
-              aplicar(o, async (x) => fluxo.concluir(x, (await fotoDeExemplo(x.categoria, true, Math.floor(Math.random() * 3))).dataUrl), "Concluído. O cidadão foi notificado para confirmar.")
-            }
-          />
-        )}
-        {vista === "atendente" && (
-          <Atendente
-            criar={async (o) => {
-              const criado = await repo.criar(o);
-              await carregar();
-              mostrar(`Registrado: ${criado.protocolo}`);
-              abrir(criado);
-            }}
-          />
-        )}
-      </main>
-
+    <>
+      {/*
+       * O modal fica fora de portal e antes do restante da página: assim, com ele
+       * aberto, o botão de confirmar vem antes, na ordem do documento, do botão
+       * de mesmo nome que ficou na barra de ações por baixo.
+       */}
       {modal && (
         <ModalAcao
           tipo={modal.tipo}
@@ -229,8 +187,158 @@ export default function Painel() {
           }}
         />
       )}
-      {aviso && <div className="subir fixed bottom-5 right-5 z-50 rounded-xl bg-tinta px-4 py-3 text-[13px] font-medium text-white shadow-lg">{aviso}</div>}
-    </div>
+
+      <AppShell header={{ height: 56 }} navbar={{ width: 248, breakpoint: "sm", collapsed: { mobile: !menuAberto } }} padding={0}>
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Group gap="sm" wrap="nowrap">
+              <Burger opened={menuAberto} onClick={menu.toggle} hiddenFrom="sm" size="sm" aria-label="Abrir menu" />
+              <Marca />
+              <Divider orientation="vertical" my={14} visibleFrom="md" />
+              <Text size="sm" fw={500} visibleFrom="md">
+                Painel da prefeitura
+              </Text>
+              <Badge variant="light" color="gray" radius="sm" visibleFrom="md">
+                Demonstração
+              </Badge>
+            </Group>
+            <Group gap="lg" wrap="nowrap">
+              <Text size="xs" c="dimmed" visibleFrom="md">
+                {atualizado ? `Atualizado às ${new Date(atualizado).toLocaleTimeString("pt-BR")}` : "Carregando…"}
+              </Text>
+              <Group gap={8} wrap="nowrap">
+                <Avatar size={30} radius="xl" color="vericidade">
+                  CM
+                </Avatar>
+                <Box visibleFrom="sm">
+                  <Text size="sm" fw={500} lh={1.2}>
+                    Carlos M.
+                  </Text>
+                  <Text size="xs" c="dimmed" lh={1.2}>
+                    Servidor (fictício)
+                  </Text>
+                </Box>
+              </Group>
+            </Group>
+          </Group>
+        </AppShell.Header>
+
+        <AppShell.Navbar p="sm">
+          <AppShell.Section grow>
+            <Text size="xs" fw={600} c="dimmed" px="sm" pt={4} pb={6}>
+              Atendimento
+            </Text>
+            {itensMenu.map((m) => {
+              const ativo = vista === m.v || (m.v === "fila" && vista === "detalhe");
+              return (
+                <NavLink
+                  key={m.v}
+                  component="button"
+                  type="button"
+                  label={m.nome}
+                  leftSection={<m.Icone size={18} strokeWidth={1.8} />}
+                  rightSection={
+                    m.n != null ? (
+                      <Badge size="sm" variant={ativo ? "filled" : "light"} color={ativo ? "vericidade" : "gray"} circle={m.n < 10}>
+                        {m.n}
+                      </Badge>
+                    ) : undefined
+                  }
+                  active={ativo}
+                  onClick={() => ir(m.v)}
+                  fw={ativo ? 600 : 400}
+                  style={{ borderRadius: "var(--mantine-radius-sm)" }}
+                />
+              );
+            })}
+            <Divider my="sm" />
+            <Text size="xs" fw={600} c="dimmed" px="sm" pb={6}>
+              Gestão
+            </Text>
+            <NavLink
+              component="a"
+              href={`${base}/resultados/`}
+              target="_blank"
+              rel="noreferrer"
+              label="Relatórios"
+              leftSection={<BarChart3 size={18} strokeWidth={1.8} />}
+              rightSection={<ExternalLink size={14} />}
+              style={{ borderRadius: "var(--mantine-radius-sm)" }}
+            />
+            <NavLink
+              label="Configurações"
+              description="Fora do escopo do MVP"
+              leftSection={<Settings size={18} strokeWidth={1.8} />}
+              disabled
+              style={{ borderRadius: "var(--mantine-radius-sm)" }}
+            />
+          </AppShell.Section>
+          <AppShell.Section>
+            <Paper bg="gray.0" p="sm" withBorder>
+              <Text size="xs" fw={600}>
+                Ambiente de demonstração
+              </Text>
+              <Text size="xs" c="dimmed">
+                Sem vínculo com a Prefeitura de Maravilha
+              </Text>
+            </Paper>
+          </AppShell.Section>
+        </AppShell.Navbar>
+
+        <AppShell.Main>
+          <Box bg="yellow.1" px="md" py={6} style={{ borderBottom: "1px solid var(--mantine-color-yellow-3)" }}>
+            <Text size="xs" ta="center" c="dark.7">
+              Demonstração acadêmica: qualquer pessoa com o link pode usar este painel. Todos os dados são fictícios.
+              {repo.modo === "local" && " Modo local: aparecem só os relatos feitos neste navegador."}
+            </Text>
+          </Box>
+
+          {vista === "fila" && (
+            <Fila
+              fila={fila}
+              filtrada={filtrada}
+              bairros={bairros}
+              filtros={{ fCat, fSelo, fBairro, busca }}
+              setFiltros={{ setFCat, setFSelo, setFBairro, setBusca }}
+              abrir={abrir}
+              agir={(tipo, o) => setModal({ tipo, o })}
+              atendente={() => ir("atendente")}
+            />
+          )}
+          {vista === "detalhe" && sel && (
+            <Detalhe
+              o={sel}
+              todas={lista}
+              voltar={() => ir("fila")}
+              agir={(tipo) => setModal({ tipo, o: sel })}
+              prorrogar={() => aplicar(sel, fluxo.prorrogar, "Prazo prorrogado por mais 30 dias.")}
+              iniciar={() => aplicar(sel, fluxo.iniciar, "Serviço iniciado.")}
+              concluir={() => concluirComFoto(sel)}
+            />
+          )}
+          {vista === "mapa" && <VistaMapa lista={lista} abrir={abrir} />}
+          {vista === "ordens" && <Ordens ordens={ordens} abrir={abrir} iniciar={(o) => aplicar(o, fluxo.iniciar, "Serviço iniciado.")} concluir={concluirComFoto} />}
+          {vista === "atendente" && (
+            <Atendente
+              criar={async (o) => {
+                const criado = await repo.criar(o);
+                await carregar();
+                mostrar(`Registrado: ${criado.protocolo}`);
+                abrir(criado);
+              }}
+            />
+          )}
+        </AppShell.Main>
+      </AppShell>
+
+      {aviso && (
+        <Affix position={{ top: 96, right: 20 }} zIndex={400}>
+          <Notification withCloseButton={false} withBorder color={aviso.startsWith("Falha") ? "red" : "vericidade"} role="status" miw={300}>
+            {aviso}
+          </Notification>
+        </Affix>
+      )}
+    </>
   );
 }
 
@@ -257,150 +365,204 @@ function Fila({
     setBusca: (v: string) => void;
   };
   abrir: (o: Ocorrencia) => void;
-  agir: (t: "recusar" | "encaminhar" | "aprovar", o: Ocorrencia) => void;
+  agir: (t: Acao, o: Ocorrencia) => void;
   atendente: () => void;
 }) {
   const vencendo = fila.filter((o) => diasAte(o.prazo) <= 5).length;
   const cards = [
-    { nome: "Na fila", n: fila.length, Icone: Inbox, cor: "text-marca bg-marca-clara" },
-    { nome: "Verificadas", n: fila.filter((o) => o.selo === "verificado").length, Icone: ShieldCheck, cor: "text-ok bg-ok-claro" },
-    { nome: "Em análise", n: fila.filter((o) => o.selo === "em_analise").length, Icone: Clock, cor: "text-alerta bg-alerta-claro" },
-    { nome: "Bloqueadas", n: fila.filter((o) => o.selo === "bloqueado").length, Icone: Ban, cor: "text-perigo bg-perigo-claro" },
-    { nome: "Prazo vence em 5 dias", n: vencendo, Icone: Timer, cor: "text-alerta bg-alerta-claro" },
+    { nome: "Na fila", n: fila.length, cor: undefined },
+    { nome: "Verificadas", n: fila.filter((o) => o.selo === "verificado").length, cor: "green.8" },
+    { nome: "Em análise", n: fila.filter((o) => o.selo === "em_analise").length, cor: "orange.8" },
+    { nome: "Bloqueadas", n: fila.filter((o) => o.selo === "bloqueado").length, cor: "red.8" },
+    { nome: "Prazo vence em até 5 dias", n: vencendo, cor: vencendo ? "orange.8" : undefined },
   ];
-  const sel = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12.5px]";
   return (
-    <div className="p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-[22px] font-bold">Fila de triagem</h1>
-        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px]">
-          <Search className="h-4 w-4 text-suave" />
-          <input value={filtros.busca} onChange={(e) => setFiltros.setBusca(e.target.value)} placeholder="Buscar por protocolo (VRC-…)" className="w-52 outline-none" />
-        </label>
-        <button onClick={atendente} className="flex items-center gap-2 rounded-lg bg-marca px-3.5 py-2 text-[13px] font-semibold text-white">
-          <Plus className="h-4 w-4" /> Registro pelo atendente (telefone/balcão)
-        </button>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {cards.map((c) => (
-          <div key={c.nome} className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-            <span className={`grid h-9 w-9 place-items-center rounded-lg ${c.cor}`}>
-              <c.Icone className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-              <p className="text-[11.5px] text-suave">{c.nome}</p>
-              <p className="text-[20px] font-bold leading-tight">{c.n}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="text-suave">Filtros</span>
-        <select value={filtros.fCat} onChange={(e) => setFiltros.setFCat(e.target.value as "" | Categoria)} className={sel}>
-          <option value="">Categoria: todas</option>
-          {CATEGORIAS.map((c) => (
-            <option key={c.id} value={c.id}>{c.nome}</option>
-          ))}
-        </select>
-        <select value={filtros.fBairro} onChange={(e) => setFiltros.setFBairro(e.target.value)} className={sel}>
-          <option value="">Bairro: todos</option>
-          {bairros.map((b) => (
-            <option key={b}>{b}</option>
-          ))}
-        </select>
-        <select value={filtros.fSelo} onChange={(e) => setFiltros.setFSelo(e.target.value as "" | Selo)} className={sel}>
-          <option value="">Selo: todos</option>
-          <option value="verificado">Verificado</option>
-          <option value="em_analise">Em análise</option>
-          <option value="bloqueado">Bloqueado</option>
-        </select>
-        <span className="ml-auto text-[11.5px] text-suave">Ordenado por prioridade (maior primeiro)</span>
-      </div>
-      <div className="mt-3 overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-        <table className="w-full min-w-[960px] text-left text-[12.5px]">
-          <thead className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-suave">
-            <tr>
-              {["Prioridade ↓", "Foto", "Categoria", "Local", "Selo", "Apoios", "Recebida", "Prazo", "Ações"].map((h) => (
-                <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtrada.map((o) => {
-              const p = prioridade(o);
-              const dias = diasAte(o.prazo);
-              return (
-                <tr key={o.id} onClick={() => abrir(o)} className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${o.selo === "bloqueado" ? "bg-perigo-claro/40" : ""}`}>
-                  <td className="px-3 py-2">
-                    <p className="text-[14px] font-bold text-marca">{fmtNum(p.total)}</p>
-                    <div className="mt-1 h-1 w-14 rounded bg-slate-200">
-                      <div className="h-1 rounded bg-marca" style={{ width: `${Math.min(100, (p.total / 20) * 100)}%` }} />
-                    </div>
-                  </td>
-                  <td className="px-3 py-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={o.miniatura} alt="" className="h-10 w-12 rounded-md object-cover" />
-                  </td>
-                  <td className="px-3 py-2">
-                    <p className="font-semibold">{categoria(o.categoria).nome}</p>
-                    <p className="protocolo text-[11px] text-suave">{o.protocolo}</p>
-                    {o.canal !== "app" && <p className="text-[10.5px] text-marca">via {o.canal === "telefone" ? "telefone" : "balcão"}</p>}
-                  </td>
-                  <td className="px-3 py-2">
-                    <p>{o.rua}</p>
-                    <p className="text-[11px] text-suave">{o.bairro}</p>
-                  </td>
-                  <td className="px-3 py-2">
-                    <SeloChip selo={o.selo} />
-                    {o.selo !== "verificado" && (
-                      <p className="mt-0.5 max-w-[150px] text-[10.5px] leading-tight text-suave">{o.verificacoes.find((v) => !v.ok)?.detalhe}</p>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 font-semibold">{o.apoios.length}</td>
-                  <td className="whitespace-nowrap px-3 py-2">
-                    <p>{fmtDiaMes(o.recebidaEm)}</p>
-                    <p className="text-[11px] text-suave">{new Date(o.recebidaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2">
-                    <p className={dias <= 5 ? "font-semibold text-alerta" : ""}>{fmtDiaMes(o.prazo)}</p>
-                    {dias <= 5 && <p className="text-[10.5px] text-alerta">em {dias} dias</p>}
-                  </td>
-                  <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex gap-1.5">
-                      <BotaoIcone titulo="Aprovar e gerar OS" cor="text-ok border-ok/30" onClick={() => agir("aprovar", o)} disabled={o.selo === "bloqueado"}>
-                        <Check className="h-4 w-4" />
-                      </BotaoIcone>
-                      <BotaoIcone titulo="Recusar com justificativa" cor="text-perigo border-perigo/30" onClick={() => agir("recusar", o)}>
-                        <X className="h-4 w-4" />
-                      </BotaoIcone>
-                      <BotaoIcone titulo="Encaminhar para outra secretaria" cor="text-marca border-marca/30" onClick={() => agir("encaminhar", o)}>
-                        <Send className="h-4 w-4" />
-                      </BotaoIcone>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {filtrada.length === 0 && (
-              <tr>
-                <td colSpan={9} className="px-3 py-10 text-center text-suave">Nenhuma ocorrência com esses filtros.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        <p className="border-t border-slate-100 px-3 py-2 text-[11.5px] text-suave">
-          Mostrando {filtrada.length} de {fila.length} relatos na fila · atualiza a cada 5 segundos
-        </p>
-      </div>
-    </div>
-  );
-}
+    <Box p="lg">
+      <CabecalhoPagina titulo="Fila de triagem" descricao="Relatos que aguardam decisão da prefeitura, com o selo e as verificações de cada um (RF011, RF012).">
+        <TextInput
+          value={filtros.busca}
+          onChange={(e) => setFiltros.setBusca(e.currentTarget.value)}
+          placeholder="Buscar por protocolo (VRC-…)"
+          aria-label="Buscar por protocolo"
+          leftSection={<Search size={16} />}
+          w={260}
+        />
+        <Button leftSection={<Plus size={16} />} onClick={atendente}>
+          Novo registro por telefone/balcão
+        </Button>
+      </CabecalhoPagina>
 
-function BotaoIcone({ titulo, cor, onClick, disabled, children }: { titulo: string; cor: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <button title={titulo} aria-label={titulo} onClick={onClick} disabled={disabled} className={`grid h-8 w-8 place-items-center rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-30 ${cor}`}>
-      {children}
-    </button>
+      <SimpleGrid cols={{ base: 2, md: 3, lg: 5 }} spacing="sm" mb="md">
+        {cards.map((c) => (
+          <Paper key={c.nome} withBorder p="md">
+            <Text size="xs" c="dimmed" fw={500}>
+              {c.nome}
+            </Text>
+            <Text fz={26} fw={700} lh={1.25} c={c.cor}>
+              {c.n}
+            </Text>
+          </Paper>
+        ))}
+      </SimpleGrid>
+
+      <Paper withBorder style={{ overflow: "hidden" }}>
+        <Group justify="space-between" gap="sm" px="md" py="sm" style={{ borderBottom: BORDA }}>
+          <Group gap="sm">
+            <Select
+              size="xs"
+              w={210}
+              aria-label="Filtrar por categoria"
+              placeholder="Todas as categorias"
+              data={CATEGORIAS.map((c) => ({ value: c.id, label: c.nome }))}
+              value={filtros.fCat || null}
+              onChange={(v) => setFiltros.setFCat((v ?? "") as "" | Categoria)}
+              clearable
+            />
+            <Select
+              size="xs"
+              w={180}
+              aria-label="Filtrar por bairro"
+              placeholder="Todos os bairros"
+              data={bairros}
+              value={filtros.fBairro || null}
+              onChange={(v) => setFiltros.setFBairro(v ?? "")}
+              clearable
+            />
+            <Select
+              size="xs"
+              w={160}
+              aria-label="Filtrar por selo"
+              placeholder="Todos os selos"
+              data={(["verificado", "em_analise", "bloqueado"] as Selo[]).map((s) => ({ value: s, label: SELO[s].nome }))}
+              value={filtros.fSelo || null}
+              onChange={(v) => setFiltros.setFSelo((v ?? "") as "" | Selo)}
+              clearable
+            />
+          </Group>
+          <Text size="xs" c="dimmed">
+            Ordenado por prioridade (maior primeiro)
+          </Text>
+        </Group>
+
+        <Table.ScrollContainer minWidth={1000}>
+          <Table striped highlightOnHover verticalSpacing={8} horizontalSpacing="md" fz="sm">
+            <Table.Thead>
+              <Table.Tr>
+                {["Prioridade", "Foto", "Ocorrência", "Local", "Selo", "Apoios", "Recebida", "Prazo", "Ações"].map((h) => (
+                  <Table.Th key={h} fz="xs" c="dimmed" fw={600}>
+                    {h}
+                  </Table.Th>
+                ))}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {filtrada.map((o) => {
+                const p = prioridade(o);
+                const dias = diasAte(o.prazo);
+                return (
+                  <Table.Tr
+                    key={o.id}
+                    onClick={() => abrir(o)}
+                    style={{ cursor: "pointer" }}
+                    bg={o.selo === "bloqueado" ? "var(--mantine-color-red-0)" : undefined}
+                  >
+                    <Table.Td w={96}>
+                      <Text fw={700} c="vericidade.7" size="md" lh={1.2}>
+                        {fmtNum(p.total)}
+                      </Text>
+                      <Progress value={Math.min(100, (p.total / 20) * 100)} size={4} w={56} mt={5} aria-hidden />
+                    </Table.Td>
+                    <Table.Td w={72}>
+                      <Image src={o.miniatura || undefined} alt="" w={52} h={40} radius="sm" />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={600}>
+                        {categoria(o.categoria).nome}
+                      </Text>
+                      <Text size="xs" c="dimmed" className="protocolo">
+                        {o.protocolo}
+                      </Text>
+                      {o.canal !== "app" && (
+                        <Text size="xs" c="vericidade.7">
+                          via {o.canal === "telefone" ? "telefone" : "balcão"}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{o.rua}</Text>
+                      <Text size="xs" c="dimmed">
+                        {o.bairro}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <SeloBadge selo={o.selo} />
+                      {o.selo !== "verificado" && (
+                        <Text size="xs" c="dimmed" maw={170} lh={1.3} mt={4}>
+                          {o.verificacoes.find((v) => !v.ok)?.detalhe}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td fw={600}>{o.apoios.length}</Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <Text size="sm">{fmtDiaMes(o.recebidaEm)}</Text>
+                      <Text size="xs" c="dimmed">
+                        {hora(o.recebidaEm)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <Text size="sm" fw={dias <= 5 ? 600 : 400} c={dias <= 5 ? "orange.8" : undefined}>
+                        {fmtDiaMes(o.prazo)}
+                      </Text>
+                      {dias <= 5 && (
+                        <Text size="xs" c="orange.8">
+                          em {dias} dias
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td w={128} onClick={(e) => e.stopPropagation()}>
+                      <Group gap={6} wrap="nowrap">
+                        <Tooltip label={o.selo === "bloqueado" ? "Bloqueado: não pode ser aprovado" : "Aprovar e gerar OS"} withArrow>
+                          <ActionIcon
+                            variant="light"
+                            color="green"
+                            size="md"
+                            aria-label="Aprovar e gerar OS"
+                            onClick={() => agir("aprovar", o)}
+                            disabled={o.selo === "bloqueado"}
+                          >
+                            <Check size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Recusar com justificativa" withArrow>
+                          <ActionIcon variant="light" color="red" size="md" aria-label="Recusar com justificativa" onClick={() => agir("recusar", o)}>
+                            <X size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Encaminhar para outra secretaria" withArrow>
+                          <ActionIcon variant="light" size="md" aria-label="Encaminhar para outra secretaria" onClick={() => agir("encaminhar", o)}>
+                            <Send size={15} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
+              {filtrada.length === 0 && (
+                <Table.Tr>
+                  <Table.Td colSpan={9} py={40} ta="center" c="dimmed">
+                    Nenhuma ocorrência com esses filtros.
+                  </Table.Td>
+                </Table.Tr>
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+        <Text size="xs" c="dimmed" px="md" py={8} style={{ borderTop: BORDA }}>
+          Mostrando {filtrada.length} de {fila.length} relatos na fila · atualiza a cada 5 segundos
+        </Text>
+      </Paper>
+    </Box>
   );
 }
 
@@ -418,7 +580,7 @@ function Detalhe({
   o: Ocorrencia;
   todas: Ocorrencia[];
   voltar: () => void;
-  agir: (t: "recusar" | "encaminhar" | "aprovar") => void;
+  agir: (t: Acao) => void;
   prorrogar: () => void;
   iniciar: () => void;
   concluir: () => void;
@@ -434,199 +596,309 @@ function Detalhe({
   });
   const sensivel = PONTOS_SENSIVEIS.find((s) => s.nome === o.pertoDe);
   const vizinhas = todas.filter((x) => x.id !== o.id && x.status !== "encerrado" && x.status !== "recusado");
+  const bloqueado = o.selo === "bloqueado";
 
   return (
-    <div className="flex min-h-[calc(100dvh-30px)] flex-col">
-      <div className="flex-1 p-5">
-        <div className="flex items-start gap-3">
-          <button onClick={voltar} aria-label="Voltar para a fila" className="mt-1 rounded-lg border border-slate-200 bg-white p-1.5">
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div>
-            <h1 className="text-[20px] font-bold">
+    <Box>
+      <Box p="lg">
+        <Group align="flex-start" gap="sm" wrap="nowrap" mb="md">
+          <ActionIcon variant="default" size="lg" onClick={voltar} aria-label="Voltar para a fila" mt={2}>
+            <ArrowLeft size={18} />
+          </ActionIcon>
+          <Box>
+            <Title order={1} size="h2">
               <span className="protocolo">{o.protocolo}</span> · {categoria(o.categoria).nome}
-            </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] text-suave">
-              <SeloChip selo={o.selo} />
-              <StatusChip status={o.status} />
-              <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> Prazo: até <b className="text-tinta">{fmtData(o.prazo)}</b>{o.prorrogado && " (prorrogado)"}</span>
-              <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {o.rua}, {o.bairro}</span>
-              <span>· {o.secretaria}</span>
-            </div>
-          </div>
-        </div>
+            </Title>
+            <Group gap="md" mt={6} c="dimmed" fz="sm">
+              <Group gap={6}>
+                <SeloBadge selo={o.selo} />
+                <StatusBadge status={o.status} />
+              </Group>
+              <Group gap={5} wrap="nowrap">
+                <Clock size={14} />
+                <Text span size="sm">
+                  Prazo: até{" "}
+                  <Text span size="sm" fw={600} c="dark.7">
+                    {fmtData(o.prazo)}
+                  </Text>
+                  {o.prorrogado && " (prorrogado)"}
+                </Text>
+              </Group>
+              <Group gap={5} wrap="nowrap">
+                <MapPin size={14} />
+                <Text span size="sm">
+                  {o.rua}, {o.bairro}
+                </Text>
+              </Group>
+              <Text span size="sm">
+                {o.secretaria}
+              </Text>
+            </Group>
+          </Box>
+        </Group>
 
-        <div className="mt-4 grid gap-4 xl:grid-cols-[1.25fr_1fr]">
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-              <div className={`grid ${fotos.temDepois ? "grid-cols-2" : "grid-cols-1"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={fotos.foto} alt="Foto do relato" className="aspect-[4/3] w-full object-cover" />
-                {fotos.temDepois && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  fotos.fotoDepois ? (
-                    <img src={fotos.fotoDepois} alt="Foto do depois" className="aspect-[4/3] w-full object-cover" />
-                  ) : (
-                    <div className="aspect-[4/3] w-full animate-pulse bg-slate-200" aria-label="Carregando foto" />
-                  )
+        <Grid gap="md">
+          <Grid.Col span={{ base: 12, xl: 7 }}>
+            <Stack gap="md">
+              <Paper withBorder style={{ overflow: "hidden" }}>
+                {fotos.temDepois ? (
+                  <SimpleGrid cols={2} spacing={2} bg="gray.3">
+                    <Foto src={fotos.foto} alt="Foto do relato" rotulo="Antes" />
+                    {fotos.fotoDepois ? (
+                      <Foto src={fotos.fotoDepois} alt="Foto do depois" rotulo="Depois" />
+                    ) : (
+                      <Skeleton h={260} radius={0} aria-label="Carregando foto" />
+                    )}
+                  </SimpleGrid>
+                ) : (
+                  <Image src={fotos.foto} alt="Foto do relato" h={380} fit="contain" bg="gray.1" />
                 )}
-              </div>
-              <div className="flex justify-between px-3 py-2 text-[11.5px] text-suave">
-                <span className="flex items-center gap-1"><Camera className="h-3.5 w-3.5" /> {fmtDataHora(o.fotoEm)} {o.precisao != null && `· ±${Math.round(o.precisao)} m`}</span>
-                <span>{fotos.temDepois ? "Antes · Depois" : o.exemplo ? "Foto de exemplo (fictícia)" : o.canal === "app" ? "Foto original, sem edição" : "Registro sem foto"}</span>
-              </div>
-            </div>
-            <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-              <div className="h-64">
-                <Mapa
-                  key={o.id}
-                  centro={[o.lat, o.lng]}
-                  zoom={18}
-                  className="h-full w-full"
-                  circulos={[{ lat: o.lat, lng: o.lng, raio: RAIO_AGRUPAMENTO, cor: "#1e4fa3", tracejado: true }]}
-                  marcadores={[
-                    ...vizinhas.map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, cor: "#94a3b8", tipo: "ponto" as const, rotulo: `${x.protocolo} · ${categoria(x.categoria).curto}` })),
-                    ...apoiosPontos,
-                    ...(sensivel ? [{ id: "s", lat: sensivel.lat, lng: sensivel.lng, cor: "#334155", tipo: "escola" as const, rotulo: sensivel.nome }] : []),
-                    { id: o.id, lat: o.lat, lng: o.lng, cor: "#1e4fa3", rotulo: "Relato principal" },
-                  ]}
-                />
-              </div>
-              <div className="flex flex-wrap gap-4 px-3 py-2 text-[11.5px] text-suave">
-                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-marca" /> Relato principal</span>
-                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Apoios ({o.apoios.length})</span>
-                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-slate-400" /> Outras ocorrências abertas</span>
-                <span>– – Raio de agrupamento {RAIO_AGRUPAMENTO} m</span>
-              </div>
-            </div>
-            {o.descricao && (
-              <div className="rounded-xl bg-white p-3 text-[13px] shadow-sm ring-1 ring-slate-200/70">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-suave">Descrição</p>
-                <p className="mt-1">{o.descricao}</p>
-              </div>
-            )}
-          </div>
+                <Group justify="space-between" px="md" py={8} style={{ borderTop: BORDA }}>
+                  <Group gap={6} c="dimmed">
+                    <Camera size={14} />
+                    <Text size="xs">
+                      {fmtDataHora(o.fotoEm)} {o.precisao != null && `· ±${Math.round(o.precisao)} m`}
+                    </Text>
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    {fotos.temDepois ? "Antes · Depois" : o.exemplo ? "Foto de exemplo (fictícia)" : o.canal === "app" ? "Foto original, sem edição" : "Registro sem foto"}
+                  </Text>
+                </Group>
+              </Paper>
 
-          <div className="space-y-4">
-            <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-[14px] font-semibold">Verificações antifraude</h2>
-                <span className={`text-[12px] font-semibold ${aprovadas === 7 ? "text-ok" : "text-alerta"}`}>{aprovadas} de 7 aprovadas</span>
-              </div>
-              <ul className="mt-2 divide-y divide-slate-100">
-                {o.verificacoes.map((v) => (
-                  <li key={v.chave} className="flex items-center gap-2 py-1.5 text-[12.5px]">
-                    {v.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> : <XCircle className={`h-4 w-4 shrink-0 ${v.grave ? "text-perigo" : "text-alerta"}`} />}
-                    <span className="w-40 shrink-0 font-medium">{v.nome}</span>
-                    <span className="text-suave">{v.detalhe}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              <Paper withBorder style={{ overflow: "hidden" }}>
+                <Box h={270}>
+                  <Mapa
+                    key={o.id}
+                    centro={[o.lat, o.lng]}
+                    zoom={18}
+                    className="h-full w-full"
+                    circulos={[{ lat: o.lat, lng: o.lng, raio: RAIO_AGRUPAMENTO, cor: "#1e4fa3", tracejado: true }]}
+                    marcadores={[
+                      ...vizinhas.map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, cor: "#94a3b8", tipo: "ponto" as const, rotulo: `${x.protocolo} · ${categoria(x.categoria).curto}` })),
+                      ...apoiosPontos,
+                      ...(sensivel ? [{ id: "s", lat: sensivel.lat, lng: sensivel.lng, cor: "#334155", tipo: "escola" as const, rotulo: sensivel.nome }] : []),
+                      { id: o.id, lat: o.lat, lng: o.lng, cor: "#1e4fa3", rotulo: "Relato principal" },
+                    ]}
+                  />
+                </Box>
+                <Group gap="lg" px="md" py={8} style={{ borderTop: BORDA }}>
+                  <Legenda cor="#1e4fa3">Relato principal</Legenda>
+                  <Legenda cor="#3b82f6">Apoios ({o.apoios.length})</Legenda>
+                  <Legenda cor="#94a3b8">Outras ocorrências abertas</Legenda>
+                  <Text size="xs" c="dimmed">
+                    – – Raio de agrupamento {RAIO_AGRUPAMENTO} m
+                  </Text>
+                </Group>
+              </Paper>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-                <div className="flex items-baseline justify-between">
-                  <h2 className="text-[14px] font-semibold">Prioridade</h2>
-                  <span className="text-[22px] font-bold text-marca">{fmtNum(p.total)}</span>
-                </div>
-                <dl className="mt-2 space-y-1 text-[12px]">
-                  <Linha rotulo="Gravidade da categoria" valor={String(p.gravidade)} />
-                  <Linha rotulo="× Confiança do selo" valor={fmtNum(p.confianca)} />
-                  <Linha rotulo={`× Apoios (1 + 0,5 × ${o.apoios.length})`} valor={fmtNum(p.fatorApoios)} />
-                  <Linha rotulo={`× Local${o.pertoDe ? ` (perto de ${o.pertoDe.split(" ")[0].toLowerCase()})` : ""}`} valor={fmtNum(p.local)} />
-                </dl>
-              </div>
-              <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold"><Users className="h-4 w-4" /> Apoios ({o.apoios.length})</h2>
-                <ul className="mt-2 space-y-1 text-[12px]">
-                  {o.apoios.length === 0 && <li className="text-suave">Nenhum apoio ainda.</li>}
-                  {o.apoios.map((a, i) => (
-                    <li key={i} className="flex items-center justify-between">
-                      <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-blue-500" /> a {a.distancia} m · {fmtDataHora(a.em)}</span>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-ok" />
-                    </li>
+              {o.descricao && (
+                <Bloco titulo="Descrição">
+                  <Text size="sm">{o.descricao}</Text>
+                </Bloco>
+              )}
+            </Stack>
+          </Grid.Col>
+
+          <Grid.Col span={{ base: 12, xl: 5 }}>
+            <Stack gap="md">
+              <Bloco
+                titulo="Verificações antifraude"
+                semEspaco
+                extra={
+                  <Badge variant="light" color={aprovadas === 7 ? "green" : "orange"} fz="xs">
+                    {aprovadas} de 7 aprovadas
+                  </Badge>
+                }
+              >
+                <Table verticalSpacing={7} horizontalSpacing="md" fz="sm">
+                  <Table.Tbody>
+                    {o.verificacoes.map((v) => (
+                      <Table.Tr key={v.chave}>
+                        <Table.Td w={36} pr={0}>
+                          {v.ok ? (
+                            <CheckCircle2 size={16} color="var(--mantine-color-green-7)" aria-label="Aprovada" />
+                          ) : (
+                            <XCircle size={16} color={v.grave ? "var(--mantine-color-red-7)" : "var(--mantine-color-orange-7)"} aria-label="Não aprovada" />
+                          )}
+                        </Table.Td>
+                        <Table.Td w={190} fw={500}>
+                          {v.nome}
+                        </Table.Td>
+                        <Table.Td c="dimmed">{v.detalhe}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Bloco>
+
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <Bloco
+                  titulo="Prioridade"
+                  extra={
+                    <Text fw={700} fz={20} lh={1} c="vericidade.7">
+                      {fmtNum(p.total)}
+                    </Text>
+                  }
+                >
+                  <Stack gap={6}>
+                    <Linha rotulo="Gravidade da categoria" valor={String(p.gravidade)} />
+                    <Linha rotulo="× Confiança do selo" valor={fmtNum(p.confianca)} />
+                    <Linha rotulo={`× Apoios (1 + 0,5 × ${o.apoios.length})`} valor={fmtNum(p.fatorApoios)} />
+                    <Linha rotulo={`× Local${o.pertoDe ? ` (perto de ${o.pertoDe.split(" ")[0].toLowerCase()})` : ""}`} valor={fmtNum(p.local)} />
+                  </Stack>
+                </Bloco>
+                <Bloco titulo={`Apoios (${o.apoios.length})`}>
+                  <Stack gap={6}>
+                    {o.apoios.length === 0 && (
+                      <Text size="xs" c="dimmed">
+                        Nenhum apoio ainda.
+                      </Text>
+                    )}
+                    {o.apoios.map((a, i) => (
+                      <Group key={i} justify="space-between" wrap="nowrap" gap="xs">
+                        <Text size="xs">
+                          a {a.distancia} m · {fmtDataHora(a.em)}
+                        </Text>
+                        <CheckCircle2 size={14} color="var(--mantine-color-green-7)" />
+                      </Group>
+                    ))}
+                  </Stack>
+                </Bloco>
+              </SimpleGrid>
+
+              <Paper withBorder p="md">
+                <Group wrap="nowrap" gap="sm">
+                  <Avatar radius="xl" color="vericidade">
+                    {o.autor.nome
+                      .split(" ")
+                      .map((x) => x[0])
+                      .join("")
+                      .slice(0, 2)}
+                  </Avatar>
+                  <Box style={{ flex: 1 }}>
+                    <Text size="xs" c="dimmed">
+                      Autor (fictício)
+                    </Text>
+                    <Text size="sm" fw={500}>
+                      {o.autor.nome} · {o.autor.nivel === "atendente" ? "registro pelo atendente" : o.autor.nivel === "cpf" ? "CPF e celular" : `gov.br ${o.autor.nivel}`}
+                    </Text>
+                  </Box>
+                  <Badge variant="default" radius="sm" fw={500} fz="xs">
+                    Visível só para a prefeitura
+                  </Badge>
+                </Group>
+              </Paper>
+
+              <Bloco titulo="Histórico">
+                <Timeline active={o.historico.length - 1} bulletSize={12} lineWidth={2}>
+                  {o.historico.map((e, i) => (
+                    <Timeline.Item key={i} title={<Text size="sm">{e.texto}</Text>}>
+                      <Text size="xs" c="dimmed">
+                        {fmtDataHora(e.em)}
+                      </Text>
+                    </Timeline.Item>
                   ))}
-                </ul>
-              </div>
-            </div>
+                </Timeline>
+                {o.motivoRecusa && (
+                  <Alert variant="light" color="red" mt="md" p="xs">
+                    <Text size="sm">Motivo: {o.motivoRecusa}</Text>
+                  </Alert>
+                )}
+                {o.os && (
+                  <Text size="xs" c="dimmed" mt="sm">
+                    OS {o.os.numero} · {o.os.equipe} · previsão {fmtDiaMes(o.os.previsao)}
+                  </Text>
+                )}
+                {o.tempoRegistroMs && (
+                  <Text size="xs" c="dimmed" mt="xs">
+                    Tempo de registro no app: {Math.round(o.tempoRegistroMs / 1000)} s
+                  </Text>
+                )}
+              </Bloco>
+            </Stack>
+          </Grid.Col>
+        </Grid>
+      </Box>
 
-            <div className="flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-marca-clara text-[12px] font-bold text-marca">
-                {o.autor.nome.split(" ").map((x) => x[0]).join("").slice(0, 2)}
-              </span>
-              <div className="flex-1">
-                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-suave">Autor (fictício)</p>
-                <p className="text-[13px] font-medium">{o.autor.nome} · {o.autor.nivel === "atendente" ? "registro pelo atendente" : o.autor.nivel === "cpf" ? "CPF e celular" : `gov.br ${o.autor.nivel}`}</p>
-              </div>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-suave">Visível só para a prefeitura</span>
-            </div>
-
-            <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-              <h2 className="flex items-center gap-1.5 text-[14px] font-semibold"><ListChecks className="h-4 w-4" /> Histórico</h2>
-              <ol className="mt-2 space-y-1.5 text-[12px]">
-                {o.historico.map((e, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="w-24 shrink-0 text-suave">{fmtDataHora(e.em)}</span>
-                    <span>{e.texto}</span>
-                  </li>
-                ))}
-                {o.motivoRecusa && <li className="rounded-lg bg-perigo-claro px-2 py-1 text-perigo">Motivo: {o.motivoRecusa}</li>}
-                {o.os && <li className="text-suave">OS {o.os.numero} · {o.os.equipe} · previsão {fmtDiaMes(o.os.previsao)}</li>}
-              </ol>
-              {o.tempoRegistroMs && <p className="mt-2 text-[11.5px] text-suave">Tempo de registro no app: {Math.round(o.tempoRegistroMs / 1000)} s</p>}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3">
-        <span className="mr-auto text-[11.5px] text-suave">Demonstração · dados fictícios</span>
-        {o.status === "em_triagem" && (
-          <>
-            {!o.prorrogado && (
-              <button onClick={prorrogar} className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-[13px] font-semibold text-suave">
-                <RotateCcw className="h-4 w-4" /> Prorrogar prazo
-              </button>
+      <Box pos="sticky" bottom={0} bg="white" px="lg" py="sm" style={{ borderTop: BORDA, zIndex: 5 }}>
+        <Group justify="space-between" gap="md" wrap="nowrap">
+          <Text size="xs" c={bloqueado && o.status === "em_triagem" ? "red.8" : "dimmed"} style={{ flex: 1, minWidth: 0 }}>
+            {bloqueado && o.status === "em_triagem" ? "Relato bloqueado: revise as verificações ou recuse com justificativa." : "Demonstração · dados fictícios"}
+          </Text>
+          <Group gap="sm" wrap="nowrap">
+            {o.status === "em_triagem" && (
+              <>
+                {!o.prorrogado && (
+                  <Button variant="default" leftSection={<RotateCcw size={16} />} onClick={prorrogar}>
+                    Prorrogar prazo
+                  </Button>
+                )}
+                <Button variant="light" color="red" leftSection={<X size={16} />} onClick={() => agir("recusar")}>
+                  Recusar com justificativa
+                </Button>
+                <Button variant="default" leftSection={<Send size={15} />} onClick={() => agir("encaminhar")}>
+                  Encaminhar
+                </Button>
+                <Button leftSection={<Check size={16} />} onClick={() => agir("aprovar")} disabled={bloqueado}>
+                  Aprovar e gerar ordem de serviço
+                </Button>
+              </>
             )}
-            <button onClick={() => agir("recusar")} className="flex items-center gap-1.5 rounded-lg border border-perigo/40 px-3 py-2 text-[13px] font-semibold text-perigo">
-              <X className="h-4 w-4" /> Recusar com justificativa
-            </button>
-            <button onClick={() => agir("encaminhar")} className="flex items-center gap-1.5 rounded-lg border border-marca/40 px-3 py-2 text-[13px] font-semibold text-marca">
-              <Send className="h-4 w-4" /> Encaminhar
-            </button>
-            <button
-              onClick={() => agir("aprovar")}
-              disabled={o.selo === "bloqueado"}
-              title={o.selo === "bloqueado" ? "Relato bloqueado: revise as verificações ou recuse com justificativa" : undefined}
-              className="flex items-center gap-1.5 rounded-lg bg-marca px-4 py-2 text-[13px] font-semibold text-white disabled:bg-slate-300"
-            >
-              <Check className="h-4 w-4" /> Aprovar e gerar ordem de serviço
-            </button>
-          </>
-        )}
-        {o.status === "agendado" && (
-          <button onClick={iniciar} className="flex items-center gap-1.5 rounded-lg bg-marca px-4 py-2 text-[13px] font-semibold text-white">
-            <Play className="h-4 w-4" /> Equipe iniciou o serviço
-          </button>
-        )}
-        {o.status === "em_execucao" && (
-          <button onClick={concluir} className="flex items-center gap-1.5 rounded-lg bg-ok px-4 py-2 text-[13px] font-semibold text-white">
-            <Camera className="h-4 w-4" /> Concluir com foto do depois
-          </button>
-        )}
-        {o.status === "aguardando_confirmacao" && <span className="text-[13px] text-marca">Aguardando o cidadão confirmar ou contestar (até 7 dias).</span>}
-      </div>
-    </div>
+            {o.status === "agendado" && (
+              <Button leftSection={<Play size={16} />} onClick={iniciar}>
+                Equipe iniciou o serviço
+              </Button>
+            )}
+            {o.status === "em_execucao" && (
+              <Button color="green" leftSection={<Camera size={16} />} onClick={concluir}>
+                Concluir com foto do depois
+              </Button>
+            )}
+            {o.status === "aguardando_confirmacao" && (
+              <Text size="sm" c="vericidade.7">
+                Aguardando o cidadão confirmar ou contestar (até 7 dias).
+              </Text>
+            )}
+          </Group>
+        </Group>
+      </Box>
+    </Box>
   );
 }
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
-    <div className="flex justify-between">
-      <dt className="text-suave">{rotulo}</dt>
-      <dd className="font-semibold">{valor}</dd>
-    </div>
+    <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Text size="xs" c="dimmed">
+        {rotulo}
+      </Text>
+      <Text size="xs" fw={600}>
+        {valor}
+      </Text>
+    </Group>
+  );
+}
+
+function Foto({ src, alt, rotulo }: { src?: string; alt: string; rotulo: string }) {
+  return (
+    <Box pos="relative">
+      <Image src={src} alt={alt} h={260} fit="cover" />
+      <Badge variant="default" radius="sm" fz="xs" pos="absolute" top={8} left={8}>
+        {rotulo}
+      </Badge>
+    </Box>
+  );
+}
+
+function Legenda({ cor, children }: { cor: string; children: React.ReactNode }) {
+  return (
+    <Group gap={6} wrap="nowrap">
+      <Box w={10} h={10} bg={cor} style={{ borderRadius: 10 }} />
+      <Text size="xs" c="dimmed">
+        {children}
+      </Text>
+    </Group>
   );
 }
 
@@ -635,18 +907,18 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
 function VistaMapa({ lista, abrir }: { lista: Ocorrencia[]; abrir: (o: Ocorrencia) => void }) {
   const abertas = lista.filter((o) => o.status !== "encerrado" && o.status !== "recusado");
   return (
-    <div className="p-5">
-      <h1 className="text-[22px] font-bold">Mapa de ocorrências abertas</h1>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <p className="text-[12.5px] text-suave">Clique num ponto para abrir a ocorrência. Cor do pino = selo de verificação:</p>
+    <Box p="lg">
+      <CabecalhoPagina titulo="Mapa de ocorrências abertas" descricao="Clique num ponto para abrir a ocorrência. A cor do pino é o selo de verificação.">
         {(["verificado", "em_analise", "bloqueado"] as Selo[]).map((s) => (
-          <span key={s} className="flex items-center gap-1.5 text-[12px]">
-            <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: corSelo(s) }} />
-            {s === "verificado" ? "Verificado" : s === "em_analise" ? "Em análise" : "Bloqueado"} ({abertas.filter((o) => o.selo === s).length})
-          </span>
+          <Badge key={s} variant="dot" color={corSelo(s)} size="lg" fz="xs" fw={500} radius="sm">
+            {SELO[s].nome} ({abertas.filter((o) => o.selo === s).length})
+          </Badge>
         ))}
-      </div>
-      <div className="mt-3 h-[calc(100dvh-170px)] min-h-[420px] overflow-hidden rounded-xl ring-1 ring-slate-200/70">
+        <Badge variant="dot" color="#334155" size="lg" fz="xs" fw={500} radius="sm">
+          Escola ou hospital
+        </Badge>
+      </CabecalhoPagina>
+      <Paper withBorder h="calc(100dvh - 210px)" mih={420} style={{ overflow: "hidden" }}>
         <Mapa
           centro={CENTRO}
           zoom={16}
@@ -656,8 +928,8 @@ function VistaMapa({ lista, abrir }: { lista: Ocorrencia[]; abrir: (o: Ocorrenci
             ...abertas.map((o) => ({ id: o.id, lat: o.lat, lng: o.lng, cor: corSelo(o.selo), rotulo: `${o.protocolo} · ${categoria(o.categoria).nome}`, aoClicar: () => abrir(o) })),
           ]}
         />
-      </div>
-    </div>
+      </Paper>
+    </Box>
   );
 }
 
@@ -665,38 +937,62 @@ function VistaMapa({ lista, abrir }: { lista: Ocorrencia[]; abrir: (o: Ocorrenci
 
 function Ordens({ ordens, abrir, iniciar, concluir }: { ordens: Ocorrencia[]; abrir: (o: Ocorrencia) => void; iniciar: (o: Ocorrencia) => void; concluir: (o: Ocorrencia) => void }) {
   return (
-    <div className="p-5">
-      <h1 className="text-[22px] font-bold">Ordens de serviço</h1>
-      <p className="text-[12.5px] text-suave">
-        Na versão final, a equipe de campo registra a foto do depois no próprio app, com as mesmas verificações do cidadão (RF015). No MVP, ela é simulada aqui.
-      </p>
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {ordens.length === 0 && <p className="text-suave">Nenhuma ordem de serviço aberta.</p>}
+    <Box p="lg">
+      <CabecalhoPagina
+        titulo="Ordens de serviço"
+        descricao="Na versão final, a equipe de campo registra a foto do depois no próprio app, com as mesmas verificações do cidadão (RF015). No MVP, ela é simulada aqui."
+      />
+      {ordens.length === 0 && (
+        <Paper withBorder p="xl" ta="center">
+          <Text c="dimmed" size="sm">
+            Nenhuma ordem de serviço aberta.
+          </Text>
+        </Paper>
+      )}
+      <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="md">
         {ordens.map((o) => (
-          <div key={o.id} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-            <div className="flex gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={o.miniatura} alt="" className="h-14 w-16 rounded-lg object-cover" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-semibold">{categoria(o.categoria).nome}</p>
-                <p className="protocolo text-[11.5px] text-suave">{o.protocolo} · {o.os?.numero}</p>
-                <div className="mt-1"><StatusChip status={o.status} /></div>
-              </div>
-            </div>
-            <p className="mt-2 text-[12px] text-suave">{o.rua}, {o.bairro} · {o.os?.equipe} · previsão {o.os ? fmtDiaMes(o.os.previsao) : "—"}</p>
-            <div className="mt-2 flex gap-2">
-              <button onClick={() => abrir(o)} className="flex-1 rounded-lg border border-slate-200 py-1.5 text-[12.5px] font-medium">Ver detalhe</button>
+          <Paper key={o.id} withBorder p="md">
+            <Group wrap="nowrap" align="flex-start" gap="sm">
+              <Image src={o.miniatura || undefined} alt="" w={64} h={52} radius="sm" />
+              <Box style={{ flex: 1, minWidth: 0 }}>
+                <Text size="sm" fw={600}>
+                  {categoria(o.categoria).nome}
+                </Text>
+                <Text size="xs" c="dimmed" className="protocolo" mt={2}>
+                  {o.protocolo} · {o.os?.numero}
+                </Text>
+                <Box mt={6}>
+                  <StatusBadge status={o.status} />
+                </Box>
+              </Box>
+            </Group>
+            <Stack gap={2} mt="sm">
+              <Text size="xs" c="dimmed">
+                {o.rua}, {o.bairro}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {o.os?.equipe} · previsão {o.os ? fmtDiaMes(o.os.previsao) : "—"}
+              </Text>
+            </Stack>
+            <Group grow gap="xs" mt="md">
+              <Button variant="default" size="xs" onClick={() => abrir(o)}>
+                Ver detalhe
+              </Button>
               {o.status === "agendado" && (
-                <button onClick={() => iniciar(o)} className="flex-1 rounded-lg bg-marca py-1.5 text-[12.5px] font-semibold text-white">Iniciar</button>
+                <Button size="xs" leftSection={<Play size={14} />} onClick={() => iniciar(o)}>
+                  Iniciar
+                </Button>
               )}
               {o.status === "em_execucao" && (
-                <button onClick={() => concluir(o)} className="flex-1 rounded-lg bg-ok py-1.5 text-[12.5px] font-semibold text-white">Concluir com foto</button>
+                <Button size="xs" color="green" leftSection={<Camera size={14} />} onClick={() => concluir(o)}>
+                  Concluir com foto
+                </Button>
               )}
-            </div>
-          </div>
+            </Group>
+          </Paper>
         ))}
-      </div>
-    </div>
+      </SimpleGrid>
+    </Box>
   );
 }
 
@@ -756,126 +1052,187 @@ function Atendente({ criar }: { criar: (o: Ocorrencia) => Promise<void> }) {
     setEnviando(false);
   }
 
-  const campo = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13.5px]";
   return (
-    <div className="max-w-xl p-5">
-      <h1 className="text-[22px] font-bold">Registro pelo atendente</h1>
-      <p className="text-[12.5px] text-suave">
-        Para quem liga ou vai ao balcão (RF016). Sem foto e sem GPS, o relato entra como <b>Em análise</b>. A ilustração é só para a demonstração.
-      </p>
-      <div className="mt-4 space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-        <label className="block text-[12.5px] font-medium">
-          Canal
-          <select value={canal} onChange={(e) => setCanal(e.target.value as "telefone" | "balcao")} className={`${campo} mt-1`}>
-            <option value="telefone">Telefone</option>
-            <option value="balcao">Balcão</option>
-          </select>
-        </label>
-        <label className="block text-[12.5px] font-medium">
-          Categoria
-          <select value={cat} onChange={(e) => setCat(e.target.value as Categoria)} className={`${campo} mt-1`}>
-            {CATEGORIAS.map((c) => (
-              <option key={c.id} value={c.id}>{c.nome}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-[12.5px] font-medium">
-          Rua (fictícia)
-          <select value={rua} onChange={(e) => setRua(e.target.value)} className={`${campo} mt-1`}>
-            {Object.entries(RUAS).map(([n, r]) => (
-              <option key={n} value={n}>{n} — {r.bairro}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-[12.5px] font-medium">
-          Descrição
-          <textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} rows={3} className={`${campo} mt-1 resize-none`} placeholder="O que o cidadão relatou" />
-        </label>
-        <p className="text-[11.5px] text-suave">Cidadão: “Cidadão atendido (fictício)”. Nenhum dado pessoal é pedido no MVP.</p>
-        <button onClick={salvar} disabled={enviando} className="w-full rounded-lg bg-marca py-2.5 text-[14px] font-semibold text-white disabled:bg-slate-300">
-          {enviando ? "Registrando…" : "Registrar ocorrência"}
-        </button>
-      </div>
-    </div>
+    <Box p="lg">
+      <CabecalhoPagina
+        titulo="Registro pelo atendente"
+        descricao="Para quem liga ou vai ao balcão (RF016). Sem foto e sem GPS, o relato entra como Em análise. A ilustração é só para a demonstração."
+      />
+      <Grid gap="md" maw={1080}>
+        <Grid.Col span={{ base: 12, md: 7 }}>
+          <Paper withBorder p="lg">
+            <Stack gap="md">
+              <Radio.Group label="Canal" value={canal} onChange={(v) => setCanal(v as "telefone" | "balcao")}>
+                <Group mt={8} gap="lg">
+                  <Radio value="telefone" label="Telefone" />
+                  <Radio value="balcao" label="Balcão" />
+                </Group>
+              </Radio.Group>
+              <Select
+                label="Categoria"
+                data={CATEGORIAS.map((c) => ({ value: c.id, label: c.nome }))}
+                value={cat}
+                onChange={(v) => v && setCat(v as Categoria)}
+                allowDeselect={false}
+              />
+              <Select
+                label="Rua (fictícia)"
+                data={Object.entries(RUAS).map(([n, r]) => ({ value: n, label: `${n} — ${r.bairro}` }))}
+                value={rua}
+                onChange={(v) => v && setRua(v)}
+                allowDeselect={false}
+                searchable
+              />
+              <Textarea
+                label="Descrição"
+                description={`${desc.length}/200 caracteres`}
+                placeholder="O que o cidadão relatou"
+                value={desc}
+                onChange={(e) => setDesc(e.currentTarget.value)}
+                maxLength={200}
+                rows={3}
+              />
+              <Text size="xs" c="dimmed">
+                Cidadão: “Cidadão atendido (fictício)”. Nenhum dado pessoal é pedido no MVP.
+              </Text>
+              <Group justify="flex-end">
+                <Button onClick={salvar} loading={enviando}>
+                  Registrar ocorrência
+                </Button>
+              </Group>
+            </Stack>
+          </Paper>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 5 }}>
+          <Bloco titulo="Como o relato entra na fila">
+            <Stack gap="sm">
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Selo</Text>
+                <SeloBadge selo="em_analise" />
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Foto assinada</Text>
+                <Text size="sm" c="dimmed">
+                  sem foto
+                </Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Localização</Text>
+                <Text size="sm" c="dimmed">
+                  endereço informado, sem GPS
+                </Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Secretaria</Text>
+                <Text size="sm" c="dimmed">
+                  {categoria(cat).secretaria}
+                </Text>
+              </Group>
+              <Divider />
+              <Text size="xs" c="dimmed">
+                A identidade é conferida pelo atendente. O prazo de 30 dias (RF017) começa a contar no registro.
+              </Text>
+            </Stack>
+          </Bloco>
+        </Grid.Col>
+      </Grid>
+    </Box>
   );
 }
 
 /* ---------------- modais ---------------- */
 
-function ModalAcao({ tipo, o, fechar, confirmar }: { tipo: "recusar" | "encaminhar" | "aprovar"; o: Ocorrencia; fechar: () => void; confirmar: (v: string) => void }) {
+function ModalAcao({ tipo, o, fechar, confirmar }: { tipo: Acao; o: Ocorrencia; fechar: () => void; confirmar: (v: string) => void | Promise<void> }) {
   const [motivo, setMotivo] = useState(MOTIVOS[0]);
   const [texto, setTexto] = useState("");
   const [sec, setSec] = useState(SECRETARIAS.find((s) => s !== o.secretaria) ?? SECRETARIAS[0]);
   const [equipe, setEquipe] = useState("Equipe própria — Obras");
-  const [dias, setDias] = useState(4);
+  const [dias, setDias] = useState("4");
+  const [enviando, setEnviando] = useState(false);
   const titulo = tipo === "recusar" ? "Recusar com justificativa" : tipo === "encaminhar" ? "Encaminhar para outra secretaria" : "Aprovar e gerar ordem de serviço";
-  const campo = "mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px]";
+  const valor = tipo === "recusar" ? `${motivo}${texto.trim() ? " " + texto.trim() : ""}` : tipo === "encaminhar" ? sec : `${equipe}|${dias}`;
+
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/40 p-4" onClick={fechar}>
-      <div className="subir w-full max-w-md rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-[17px] font-bold">{titulo}</h2>
-            <p className="protocolo text-[12.5px] text-suave">{o.protocolo} · {categoria(o.categoria).nome}</p>
-          </div>
-          <button onClick={fechar} aria-label="Fechar" className="rounded-full p-1 text-suave hover:bg-slate-100"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="mt-4 space-y-3 text-[13px]">
-          {tipo === "recusar" && (
-            <>
-              <div className="space-y-1.5">
+    <Modal
+      opened
+      onClose={fechar}
+      withinPortal={false}
+      centered
+      size="md"
+      closeButtonProps={{ "aria-label": "Fechar" }}
+      title={
+        <Box>
+          <Text fw={700}>{titulo}</Text>
+          <Text size="xs" c="dimmed" className="protocolo">
+            {o.protocolo} · {categoria(o.categoria).nome}
+          </Text>
+        </Box>
+      }
+    >
+      <Stack gap="md">
+        {tipo === "recusar" && (
+          <>
+            <Radio.Group label="Motivo" value={motivo} onChange={setMotivo}>
+              <Stack gap={10} mt={8}>
                 {MOTIVOS.map((m) => (
-                  <label key={m} className="flex cursor-pointer items-start gap-2">
-                    <input type="radio" checked={motivo === m} onChange={() => setMotivo(m)} className="mt-0.5 accent-[#c53030]" /> {m}
-                  </label>
+                  <Radio key={m} value={m} label={m} color="red" />
                 ))}
-              </div>
-              <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} placeholder="Complemento para o cidadão (opcional)" className={`${campo} resize-none`} />
-              <p className="text-[11.5px] text-suave">O cidadão recebe o motivo. Pela Lei 13.460/2017, toda manifestação recebe resposta.</p>
-            </>
-          )}
-          {tipo === "encaminhar" && (
-            <label className="block font-medium">
-              Secretaria de destino
-              <select value={sec} onChange={(e) => setSec(e.target.value)} className={campo}>
-                {SECRETARIAS.map((s) => (
-                  <option key={s} disabled={s === o.secretaria}>{s}{s === o.secretaria ? " (atual)" : ""}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {tipo === "aprovar" && (
-            <>
-              <label className="block font-medium">
-                Equipe
-                <select value={equipe} onChange={(e) => setEquipe(e.target.value)} className={campo}>
-                  <option>Equipe própria — Obras</option>
-                  <option>Equipe própria — Meio Ambiente</option>
-                  <option>Terceirizada — Contrato 012/2026 (fictício)</option>
-                </select>
-              </label>
-              <label className="block font-medium">
-                Previsão de atendimento
-                <select value={dias} onChange={(e) => setDias(Number(e.target.value))} className={campo}>
-                  {[1, 2, 4, 7, 15].map((d) => (
-                    <option key={d} value={d}>{d} {d === 1 ? "dia" : "dias"}</option>
-                  ))}
-                </select>
-              </label>
-              {o.selo === "em_analise" && <p className="rounded-lg bg-alerta-claro px-3 py-2 text-[12px] text-alerta">Relato em análise: confira as verificações antes de aprovar.</p>}
-            </>
-          )}
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button onClick={fechar} className="rounded-lg border border-slate-200 px-4 py-2 text-[13px] font-semibold">Cancelar</button>
-          <button
-            onClick={() => confirmar(tipo === "recusar" ? `${motivo}${texto.trim() ? " " + texto.trim() : ""}` : tipo === "encaminhar" ? sec : `${equipe}|${dias}`)}
-            className={`rounded-lg px-4 py-2 text-[13px] font-semibold text-white ${tipo === "recusar" ? "bg-perigo" : "bg-marca"}`}
-          >
-            {tipo === "recusar" ? "Recusar" : tipo === "encaminhar" ? "Encaminhar" : "Aprovar e gerar OS"}
-          </button>
-        </div>
-      </div>
-    </div>
+              </Stack>
+            </Radio.Group>
+            <Textarea label="Complemento para o cidadão" description="Opcional" value={texto} onChange={(e) => setTexto(e.currentTarget.value)} rows={2} />
+            <Text size="xs" c="dimmed">
+              O cidadão recebe o motivo. Pela Lei 13.460/2017, toda manifestação recebe resposta.
+            </Text>
+          </>
+        )}
+        {tipo === "encaminhar" && (
+          <Select
+            label="Secretaria de destino"
+            data={SECRETARIAS.map((s) => ({ value: s, label: s === o.secretaria ? `${s} (atual)` : s, disabled: s === o.secretaria }))}
+            value={sec}
+            onChange={(v) => v && setSec(v)}
+            allowDeselect={false}
+          />
+        )}
+        {tipo === "aprovar" && (
+          <>
+            <Select
+              label="Equipe"
+              data={["Equipe própria — Obras", "Equipe própria — Meio Ambiente", "Terceirizada — Contrato 012/2026 (fictício)"]}
+              value={equipe}
+              onChange={(v) => v && setEquipe(v)}
+              allowDeselect={false}
+            />
+            <Select
+              label="Previsão de atendimento"
+              data={[1, 2, 4, 7, 15].map((d) => ({ value: String(d), label: `${d} ${d === 1 ? "dia" : "dias"}` }))}
+              value={dias}
+              onChange={(v) => v && setDias(v)}
+              allowDeselect={false}
+            />
+            {o.selo === "em_analise" && (
+              <Alert variant="light" color="orange" p="xs">
+                <Text size="xs">Relato em análise: confira as verificações antes de aprovar.</Text>
+              </Alert>
+            )}
+          </>
+        )}
+      </Stack>
+      <Group justify="flex-end" gap="sm" mt="xl">
+        <Button variant="default" onClick={fechar}>
+          Cancelar
+        </Button>
+        <Button
+          color={tipo === "recusar" ? "red" : undefined}
+          loading={enviando}
+          onClick={async () => {
+            setEnviando(true);
+            await confirmar(valor);
+          }}
+        >
+          {tipo === "recusar" ? "Recusar" : tipo === "encaminhar" ? "Encaminhar" : "Aprovar e gerar OS"}
+        </Button>
+      </Group>
+    </Modal>
   );
 }

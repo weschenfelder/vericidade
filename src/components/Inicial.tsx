@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { BarChart3, ExternalLink, FileText, LayoutDashboard, Smartphone } from "lucide-react";
-import { ListaAviso } from "@/components/TextoAviso";
-import { Logo } from "@/components/ui";
+import { Accordion, Badge, Box, Container, Divider, Group, NavLink, Paper, Skeleton, Stack, Text, ThemeIcon, Timeline, Title } from "@mantine/core";
+import { AlertTriangle, BarChart3, ExternalLink, FileText, LayoutDashboard, Smartphone } from "lucide-react";
+import { ITENS_AVISO } from "@/components/TextoAviso";
+import { base, BORDA, Marca } from "@/components/desktop/comum";
 
-const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const L = 390;
 const A = 844;
+const MOLDURA = 12;
+const TOPO = 57;
 
 const ROTEIRO = [
   "Leia o aviso e entre com uma pessoa fictícia (nenhum dado real é pedido).",
@@ -17,6 +19,12 @@ const ROTEIRO = [
   "Confirme com a biometria (simulada) e veja o protocolo e as verificações.",
   "Em Meus pedidos, simule o andamento até a foto do depois e confirme ou conteste.",
   "Responda a avaliação: 10 perguntas rápidas e anônimas.",
+];
+
+const ATALHOS = [
+  { href: "/painel/", titulo: "Painel da prefeitura", texto: "Fila de triagem, detalhe, ordens de serviço e mapa", Icone: LayoutDashboard },
+  { href: "/requisitos/", titulo: "Requisitos do MVP", texto: "O que está implementado, simulado ou fora do escopo", Icone: FileText },
+  { href: "/resultados/", titulo: "Resultados da avaliação", texto: "Nota SUS, tempo de registro e respostas", Icone: BarChart3 },
 ];
 
 export default function Inicial() {
@@ -31,107 +39,167 @@ export default function Inicial() {
     }
     const u = `${location.origin}${base}/app/`;
     setUrl(u);
-    QRCode.toDataURL(u, { margin: 1, width: 360, color: { dark: "#12295a", light: "#ffffff" } }).then(setQr);
-    const ajustar = () => setEscala(Math.min(1, (window.innerHeight - 48) / (A + 28)));
+    QRCode.toDataURL(u, { margin: 1, width: 360, color: { dark: "#113269", light: "#ffffff" } }).then(setQr);
+    const ajustar = () => setEscala(Math.min(1, (window.innerHeight - TOPO - 48) / (A + 2 * MOLDURA)));
     ajustar();
     window.addEventListener("resize", ajustar);
     return () => window.removeEventListener("resize", ajustar);
   }, []);
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-[#eef3fb] via-fundo to-[#e9eef7]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-6 lg:flex-row lg:items-start">
-        <div className="flex shrink-0 justify-center" style={{ width: (L + 28) * escala, height: (A + 28) * escala }}>
-          <div
-            className="origin-top-left rounded-[54px] bg-[#111827] p-[14px] shadow-2xl shadow-slate-400/50"
-            style={{ width: L + 28, height: A + 28, transform: `scale(${escala})` }}
-          >
-            <div className="relative h-full w-full overflow-hidden rounded-[42px] bg-white">
-              <div className="absolute left-1/2 top-2 z-10 h-6 w-28 -translate-x-1/2 rounded-full bg-[#111827]" />
-              <iframe
-                src={`${base}/app/`}
-                title="Vericidade — app do cidadão"
-                allow="camera; geolocation; clipboard-write"
-                className="h-full w-full border-0 pt-6"
-              />
-            </div>
-          </div>
-        </div>
+    <>
+      <Box component="header" bg="white" style={{ borderBottom: BORDA }}>
+        <Container size="lg" h={56}>
+          <Group h="100%" justify="space-between" wrap="nowrap">
+            <Marca />
+            <Text size="sm" c="dimmed">
+              Zeladoria urbana com relatos verificados · MVP acadêmico
+            </Text>
+          </Group>
+        </Container>
+      </Box>
 
-        <div className="flex-1 pt-2">
-          <Logo tamanho="lg" />
-          <p className="mt-1 text-[13px] font-medium text-suave">Zeladoria urbana com relatos verificados · MVP acadêmico</p>
-          <h1 className="mt-6 text-[30px] font-bold leading-tight text-tinta">Teste o protótipo funcional do Vericidade</h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-suave">
-            Este MVP mostra o fluxo completo: o cidadão fotografa um problema de rua, o app verifica a foto e o local, e a prefeitura
-            faz a triagem e só encerra o chamado com a foto do depois. Use o celular ao lado ou abra no seu.
-          </p>
+      <Container size="lg" py="lg">
+        <Group align="flex-start" gap={40} wrap="nowrap">
+          {/* Celular com o app de verdade (mesmo endereço do QR code). */}
+          <Box style={{ width: (L + 2 * MOLDURA) * escala, height: (A + 2 * MOLDURA) * escala, flexShrink: 0 }}>
+            <Box
+              style={{
+                width: L + 2 * MOLDURA,
+                height: A + 2 * MOLDURA,
+                padding: MOLDURA,
+                borderRadius: 48,
+                background: "#1f2430",
+                transform: `scale(${escala})`,
+                transformOrigin: "top left",
+              }}
+            >
+              <Box style={{ width: "100%", height: "100%", borderRadius: 37, overflow: "hidden", background: "#fff" }}>
+                <iframe src={`${base}/app/`} title="Vericidade — app do cidadão" allow="camera; geolocation; clipboard-write" style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+              </Box>
+            </Box>
+          </Box>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-[auto_1fr]">
-            <div className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-slate-200/70">
-              {qr ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={qr} alt="QR code para abrir o app no celular" className="mx-auto h-40 w-40" />
-              ) : (
-                <div className="mx-auto h-40 w-40 animate-pulse rounded bg-slate-100" />
-              )}
-              <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] font-semibold">
-                <Smartphone className="h-4 w-4 text-marca" /> Abra no seu celular
-              </p>
-              <p className="mt-0.5 max-w-[170px] break-all text-[10.5px] text-suave">{url}</p>
-            </div>
-            <div className="space-y-2.5">
-              <a href={`${base}/painel/`} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl bg-marca px-4 py-3 text-white shadow-sm hover:bg-marca-escura">
-                <LayoutDashboard className="h-5 w-5" />
-                <span className="flex-1">
-                  <span className="block text-[14px] font-semibold">Painel da prefeitura</span>
-                  <span className="block text-[12px] opacity-80">Fila de triagem, detalhe, ordens de serviço e mapa</span>
-                </span>
-                <ExternalLink className="h-4 w-4 opacity-70" />
-              </a>
-              <a href={`${base}/requisitos/`} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70 hover:bg-slate-50">
-                <FileText className="h-5 w-5 text-marca" />
-                <span className="flex-1">
-                  <span className="block text-[14px] font-semibold">Requisitos do MVP</span>
-                  <span className="block text-[12px] text-suave">O que está implementado, simulado ou fora do escopo</span>
-                </span>
-                <ExternalLink className="h-4 w-4 text-slate-400" />
-              </a>
-              <a href={`${base}/resultados/`} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70 hover:bg-slate-50">
-                <BarChart3 className="h-5 w-5 text-marca" />
-                <span className="flex-1">
-                  <span className="block text-[14px] font-semibold">Resultados da avaliação</span>
-                  <span className="block text-[12px] text-suave">Nota SUS, tempo de registro e respostas</span>
-                </span>
-                <ExternalLink className="h-4 w-4 text-slate-400" />
-              </a>
-            </div>
-          </div>
+          <Stack gap="lg" style={{ flex: 1, minWidth: 0 }}>
+            <Box>
+              <Badge variant="light" radius="sm" fz="xs">
+                Protótipo funcional · dados fictícios
+              </Badge>
+              <Title order={1} mt="sm">
+                Teste o protótipo funcional do Vericidade
+              </Title>
+              <Text c="dimmed" mt="xs" maw={640}>
+                Este MVP mostra o fluxo completo: o cidadão fotografa um problema de rua, o app verifica a foto e o local, e a prefeitura faz a triagem e só encerra
+                o chamado com a foto do depois. Use o celular ao lado ou abra no seu.
+              </Text>
+            </Box>
 
-          <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <h2 className="text-[15px] font-bold">Roteiro de teste (5 minutos)</h2>
-            <ol className="mt-3 space-y-2">
-              {ROTEIRO.map((p, i) => (
-                <li key={i} className="flex gap-3 text-[13.5px]">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-marca-clara text-[12px] font-bold text-marca">{i + 1}</span>
-                  <span className="pt-0.5">{p}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+            <Group align="stretch" gap="md" wrap="nowrap">
+              <Paper withBorder p="md" w={200} style={{ flexShrink: 0, textAlign: "center" }}>
+                {qr ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR code para abrir o app no celular" width={150} height={150} style={{ display: "block", margin: "0 auto" }} />
+                ) : (
+                  <Skeleton w={150} h={150} mx="auto" />
+                )}
+                <Group gap={6} justify="center" mt="sm">
+                  <Smartphone size={15} color="var(--mantine-color-vericidade-7)" />
+                  <Text size="sm" fw={600}>
+                    Abra no seu celular
+                  </Text>
+                </Group>
+                <Text size="xs" c="dimmed" mt={2} style={{ wordBreak: "break-all" }}>
+                  {url}
+                </Text>
+              </Paper>
 
-          <details className="group mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <summary className="cursor-pointer text-[15px] font-bold">Aviso aos testadores</summary>
-            <div className="mt-4">
-              <ListaAviso compacto />
-            </div>
-          </details>
-          <p className="mt-6 text-[11.5px] text-suave">
-            Trabalho da disciplina Prática Profissional e Inserção Comunitária II · Análise e Desenvolvimento de Sistemas · Unoesc · 2026. Sem vínculo
-            com a Prefeitura de Maravilha nem com o gov.br. Mapa © colaboradores do OpenStreetMap.
-          </p>
-        </div>
-      </div>
-    </div>
+              <Paper withBorder style={{ flex: 1, overflow: "hidden" }}>
+                {ATALHOS.map((a, i) => (
+                  <Box key={a.href}>
+                    {i > 0 && <Divider />}
+                    <NavLink
+                      component="a"
+                      href={`${base}${a.href}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      py="md"
+                      label={
+                        <Text size="sm" fw={600}>
+                          {a.titulo}
+                        </Text>
+                      }
+                      description={a.texto}
+                      leftSection={
+                        <ThemeIcon variant={i === 0 ? "filled" : "light"} size={36} radius="sm">
+                          <a.Icone size={18} />
+                        </ThemeIcon>
+                      }
+                      rightSection={<ExternalLink size={15} color="var(--mantine-color-gray-6)" />}
+                    />
+                  </Box>
+                ))}
+              </Paper>
+            </Group>
+
+            <Paper withBorder p="lg">
+              <Title order={2} size="h4" mb="md">
+                Roteiro de teste (5 minutos)
+              </Title>
+              <Timeline active={-1} bulletSize={24} lineWidth={2}>
+                {ROTEIRO.map((p, i) => (
+                  <Timeline.Item
+                    key={i}
+                    mt={i ? "md" : 0}
+                    bullet={
+                      <Text size="xs" fw={700} c="vericidade.7">
+                        {i + 1}
+                      </Text>
+                    }
+                  >
+                    <Text size="sm" pt={2}>
+                      {p}
+                    </Text>
+                  </Timeline.Item>
+                ))}
+              </Timeline>
+            </Paper>
+
+            <Accordion variant="contained" bg="white">
+              <Accordion.Item value="aviso">
+                <Accordion.Control icon={<AlertTriangle size={16} color="var(--mantine-color-orange-7)" />}>
+                  <Text fw={600} size="sm">
+                    Aviso aos testadores
+                  </Text>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  <Stack gap="sm">
+                    {ITENS_AVISO.map(({ Icone, titulo, texto }) => (
+                      <Group key={titulo} align="flex-start" gap="sm" wrap="nowrap">
+                        <ThemeIcon variant="light" size={28} radius="sm" mt={2}>
+                          <Icone size={15} />
+                        </ThemeIcon>
+                        <Box>
+                          <Text size="sm" fw={600}>
+                            {titulo}
+                          </Text>
+                          <Text size="sm" c="dimmed" lh={1.45}>
+                            {texto}
+                          </Text>
+                        </Box>
+                      </Group>
+                    ))}
+                  </Stack>
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+
+            <Text size="xs" c="dimmed">
+              Trabalho da disciplina Prática Profissional e Inserção Comunitária II · Análise e Desenvolvimento de Sistemas · Unoesc · 2026. Sem vínculo com a
+              Prefeitura de Maravilha nem com o gov.br. Mapa © colaboradores do OpenStreetMap.
+            </Text>
+          </Stack>
+        </Group>
+      </Container>
+    </>
   );
 }

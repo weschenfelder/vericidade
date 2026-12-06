@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
-import { FaixaMvp } from "@/components/ui";
+import { Block, BlockFooter, BlockTitle, Button, List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Radio, Segmented, SegmentedButton } from "konsta/react";
+import { CheckCircle2 } from "lucide-react";
 import type { Avaliacao } from "@/lib/tipos";
+import { Rodape } from "./kit";
 
 /* System Usability Scale (Brooke, 1996), em português. */
 export const PERGUNTAS_SUS = [
@@ -35,6 +36,21 @@ export function notaSus(r: number[]): number {
   return soma * 2.5;
 }
 
+function Escolha({ nome, opcoes, valor, mudar }: { nome: string; opcoes: string[]; valor: string; mudar: (v: string) => void }) {
+  return (
+    <List strong inset dividers>
+      {opcoes.map((p) => (
+        <ListItem
+          key={p}
+          label
+          title={p}
+          media={<Radio component="div" name={nome} value={p} checked={valor === p} onChange={() => mudar(p)} />}
+        />
+      ))}
+    </List>
+  );
+}
+
 export function TelaAvaliacao({
   aoEnviar,
   aoVoltar,
@@ -62,120 +78,84 @@ export function TelaAvaliacao({
 
   if (nota != null) {
     return (
-      <div className="flex h-full flex-col items-center bg-white px-6 pb-4 pt-16 text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-ok-claro text-ok">
-          <CheckCircle2 className="h-9 w-9" />
-        </span>
-        <h1 className="mt-4 text-[22px] font-bold">Obrigado!</h1>
-        <p className="mt-2 text-[14px] text-suave">Sua avaliação foi registrada de forma anônima e entra nos resultados do trabalho.</p>
-        <p className="mt-5 text-[12px] font-semibold uppercase tracking-wider text-suave">Sua nota de usabilidade (SUS)</p>
-        <p className="text-[44px] font-bold text-marca">{nota.toLocaleString("pt-BR")}</p>
-        <p className="text-[12px] text-suave">de 0 a 100. A média de referência do SUS é 68.</p>
-        <div className="mt-auto w-full">
-          <button onClick={aoVoltar} className="w-full rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white">
-            Voltar ao início
-          </button>
-          <FaixaMvp className="mt-2" />
+      <Page className="flex flex-col">
+        <div className="flex-1 px-6 pt-20 text-center">
+          <CheckCircle2 className="mx-auto h-14 w-14 text-[#248a3d]" strokeWidth={1.6} />
+          <h1 className="mt-4 text-[26px] font-bold tracking-tight">Obrigado!</h1>
+          <p className="mt-2 text-[15px] text-black/55">Sua avaliação foi registrada de forma anônima e entra nos resultados do trabalho.</p>
         </div>
-      </div>
+        <List strong inset>
+          <ListItem title="Sua nota de usabilidade (SUS)" after={<span className="text-[20px] font-semibold text-primary">{nota.toLocaleString("pt-BR")}</span>} />
+        </List>
+        <BlockFooter>De 0 a 100. A média de referência do SUS é 68.</BlockFooter>
+        <Block>
+          <Button large rounded onClick={aoVoltar}>
+            Voltar ao início
+          </Button>
+        </Block>
+        <Rodape />
+      </Page>
     );
   }
 
+  const respondidas = resp.filter((x) => x != null).length;
   return (
-    <div className="flex h-full flex-col bg-white">
-      <header className="flex items-center gap-2 border-b border-slate-100 px-3 py-3">
-        <button onClick={aoVoltar} aria-label="Voltar" className="rounded-full p-1.5 hover:bg-slate-100">
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h1 className="text-[17px] font-bold leading-tight">Avalie o app</h1>
-          <p className="text-[11.5px] text-suave">Anônimo · cerca de 1 minuto</p>
-        </div>
-      </header>
-      <div className="sem-barra flex-1 space-y-5 overflow-y-auto px-4 pb-6 pt-4">
-        <section>
-          <h2 className="text-[13px] font-semibold">Você é…</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {PERFIS.map((p) => (
-              <Opcao key={p} ativo={perfil === p} onClick={() => setPerfil(p)}>{p}</Opcao>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h2 className="text-[13px] font-semibold">Hoje, quando você vê um problema na rua, como avisa a prefeitura?</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {COMO_COMUNICA.map((p) => (
-              <Opcao key={p} ativo={como === p} onClick={() => setComo(p)}>{p}</Opcao>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h2 className="text-[13px] font-semibold">Sobre o app, marque de 1 (discordo totalmente) a 5 (concordo totalmente)</h2>
-          <ol className="mt-3 space-y-4">
-            {PERGUNTAS_SUS.map((q, i) => (
-              <li key={i}>
-                <p className="text-[13px] leading-snug">
-                  <span className="font-semibold text-marca">{i + 1}.</span> {q}
-                </p>
-                <div className="mt-1.5 grid grid-cols-5 gap-1.5">
-                  {[1, 2, 3, 4, 5].map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setResp((r) => r.map((x, k) => (k === i ? v : x)))}
-                      aria-label={`Resposta ${v} para a pergunta ${i + 1}`}
-                      className={`rounded-lg border py-2 text-[14px] font-semibold ${
-                        resp[i] === v ? "border-marca bg-marca text-white" : "border-slate-200 text-tinta hover:border-slate-300"
-                      }`}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-0.5 flex justify-between text-[10px] text-suave">
-                  <span>Discordo</span>
-                  <span>Concordo</span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section>
-          <h2 className="text-[13px] font-semibold">
-            Comentário <span className="font-normal text-suave">(opcional)</span>
-          </h2>
-          <textarea
+    <Page className="flex flex-col">
+      <Navbar title="Avalie o app" subtitle="Anônimo · cerca de 1 minuto" left={<NavbarBackLink text="Voltar" showText onClick={aoVoltar} />} />
+      <div className="flex-1">
+        <BlockTitle>Você é…</BlockTitle>
+        <Escolha nome="perfil" opcoes={PERFIS} valor={perfil} mudar={setPerfil} />
+
+        <BlockTitle className="!whitespace-normal !leading-snug">Hoje, quando você vê um problema na rua, como avisa a prefeitura?</BlockTitle>
+        <Escolha nome="como" opcoes={COMO_COMUNICA} valor={como} mudar={setComo} />
+
+        <BlockTitle className="!whitespace-normal !leading-snug">Sobre o app: de 1 (discordo totalmente) a 5 (concordo totalmente)</BlockTitle>
+        <List strong inset dividers>
+          {PERGUNTAS_SUS.map((q, i) => (
+            <li key={i} className="px-4 py-3">
+              <p className="text-[15px] leading-snug">
+                <span className="font-semibold text-primary">{i + 1}.</span> {q}
+              </p>
+              <Segmented strong className="mt-2.5">
+                {[1, 2, 3, 4, 5].map((v) => (
+                  <SegmentedButton
+                    key={v}
+                    active={resp[i] === v}
+                    aria-label={`Resposta ${v} para a pergunta ${i + 1}`}
+                    onClick={() => setResp((r) => r.map((x, k) => (k === i ? v : x)))}
+                  >
+                    {v}
+                  </SegmentedButton>
+                ))}
+              </Segmented>
+              <div className="mt-1 flex justify-between text-[11px] text-black/40">
+                <span>Discordo</span>
+                <span>Concordo</span>
+              </div>
+            </li>
+          ))}
+        </List>
+
+        <BlockTitle>Comentário (opcional)</BlockTitle>
+        <List strong inset>
+          <ListInput
+            type="textarea"
             value={comentario}
             maxLength={400}
-            rows={3}
-            onChange={(e) => setComentario(e.target.value)}
             placeholder="O que ajudou, o que atrapalhou, o que faltou…"
-            className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-[14px] outline-none focus:border-marca"
+            inputClassName="!h-24 resize-none"
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setComentario(e.target.value)}
           />
-          <p className="text-[11px] text-suave">Não escreva seu nome nem outros dados pessoais.</p>
-        </section>
+        </List>
+        <BlockFooter>Não escreva seu nome nem outros dados pessoais.</BlockFooter>
       </div>
-      <div className="border-t border-slate-100 px-4 pb-3 pt-3">
-        <button
-          disabled={!completo || enviando}
-          onClick={enviar}
-          className="w-full rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white disabled:bg-slate-300"
-        >
-          {enviando ? "Enviando…" : completo ? "Enviar avaliação" : `Responda tudo (${resp.filter((x) => x != null).length}/10)`}
-        </button>
+      <div className="sticky bottom-0 z-10 border-t border-black/10 bg-[#f2f2f7]/95 pb-4 pt-3 backdrop-blur">
+        <Block className="!my-0">
+          <Button large rounded disabled={!completo || enviando} onClick={enviar}>
+            {enviando ? "Enviando…" : completo ? "Enviar avaliação" : `Responda tudo (${respondidas}/10)`}
+          </Button>
+        </Block>
       </div>
-    </div>
-  );
-}
-
-function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1.5 text-[12.5px] font-medium ${
-        ativo ? "border-marca bg-marca text-white" : "border-slate-200 text-tinta hover:border-slate-300"
-      }`}
-    >
-      {children}
-    </button>
+    </Page>
   );
 }

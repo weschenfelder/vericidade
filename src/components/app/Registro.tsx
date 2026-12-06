@@ -2,34 +2,15 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  Camera,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Crosshair,
-  Fingerprint,
-  ImageIcon,
-  Info,
-  MapPin,
-  Move,
-  RefreshCw,
-  ThumbsUp,
-  Timer,
-  Users,
-  X,
-  XCircle,
-} from "lucide-react";
-import { FaixaMvp, SeloChip, StatusChip } from "@/components/ui";
+import { Block, BlockFooter, BlockTitle, Button, Chip, Link, List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Sheet } from "konsta/react";
+import { CheckCircle2, ChevronRight, Clock, Crosshair, Fingerprint, ImageIcon, Info, MapPin, RefreshCw, ThumbsUp, X, XCircle } from "lucide-react";
 import { CATEGORIAS, categoria, PRECISAO_MAXIMA, RAIO_AJUSTE } from "@/lib/dados";
 import { capturarDoVideo, fotoDeExemplo, type FotoPronta } from "@/lib/foto";
 import { fmtData } from "@/lib/verificacao";
 import type { Categoria, Ocorrencia } from "@/lib/tipos";
+import { COR_SELO, Estado, Miniatura, Rodape, Selo } from "./kit";
 
-const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-slate-200" /> });
+const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-black/5" /> });
 
 export interface PontoTeste {
   lat: number;
@@ -50,7 +31,16 @@ export interface Rascunho {
   inicio: number;
 }
 
-/* ---------------- Tela 02: câmera ---------------- */
+/** Folha inferior do app, limitada à largura do celular quando aberta no computador. */
+export function Folha({ aberta, aoFechar, children }: { aberta: boolean; aoFechar?: () => void; children: React.ReactNode }) {
+  return (
+    <Sheet className="w-full max-w-[480px] rounded-t-2xl pb-safe sm:left-1/2 sm:-translate-x-1/2" opened={aberta} onBackdropClick={aoFechar}>
+      {children}
+    </Sheet>
+  );
+}
+
+/* ---------------- câmera ---------------- */
 
 export function TelaCamera({
   ponto,
@@ -140,63 +130,61 @@ export function TelaCamera({
     aoCapturar(f, precisao, c);
   }
 
-  const corGps = gps === "ok" && precisao != null && precisao <= PRECISAO_MAXIMA ? "bg-ok" : gps === "ok" ? "bg-alerta" : "bg-slate-500";
+  const gpsBom = gps === "ok" && precisao != null && precisao <= PRECISAO_MAXIMA;
+  const corGps = gpsBom ? "text-[#30d158]" : gps === "ok" ? "text-[#ffd60a]" : "text-white/60";
 
   return (
-    <div className="relative flex h-full flex-col bg-black text-white">
+    <div className="absolute inset-0 flex flex-col bg-black text-white">
       <video ref={video} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${frontal ? "-scale-x-100" : ""}`} />
-      {!pronta && !erro && <div className="absolute inset-0 grid place-items-center text-sm text-white/70">Abrindo a câmera…</div>}
+      {!pronta && !erro && <div className="absolute inset-0 grid place-items-center text-[15px] text-white/70">Abrindo a câmera…</div>}
 
-      <div className="relative z-10 space-y-2 bg-gradient-to-b from-black/70 to-transparent px-4 pb-6 pt-4">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[12px] font-medium backdrop-blur">
-            <MapPin className="h-3.5 w-3.5" /> {ponto.rua}, {ponto.bairro} <span className="opacity-70">(teste)</span>
-          </span>
-          <button onClick={aoFechar} aria-label="Fechar câmera" className="rounded-full bg-black/45 p-2 backdrop-blur">
+      <div className="relative z-10 bg-black/55 px-4 pb-3 pt-[max(env(safe-area-inset-top),14px)] backdrop-blur-md">
+        <div className="flex items-center justify-between gap-3">
+          <button onClick={aoFechar} aria-label="Fechar câmera" className="grid h-9 w-9 place-items-center rounded-full bg-white/15">
             <X className="h-5 w-5" />
           </button>
-        </div>
-        <div className="flex gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${corGps}`}>
-            <Crosshair className="h-3.5 w-3.5" />
+          <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${corGps}`}>
+            <Crosshair className="h-4 w-4" />
             {gps === "ok" && precisao != null ? `GPS ±${Math.round(precisao)} m` : gps === "buscando" ? "Buscando GPS…" : "GPS indisponível"}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[12px] font-medium backdrop-blur">
-            <Clock className="h-3.5 w-3.5" /> {new Date(agora).toLocaleString("pt-BR")}
+          <span className="flex items-center gap-1 text-[13px] tabular-nums text-white/85">
+            <Clock className="h-4 w-4" /> {new Date(agora).toLocaleTimeString("pt-BR")}
           </span>
         </div>
-        <div className="flex items-center gap-2 rounded-lg bg-marca/90 px-3 py-2 text-[12px] font-medium">
-          <Info className="h-4 w-4 shrink-0" /> Só são aceitas fotos tiradas agora, pelo app. Sem galeria.
-        </div>
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-white/85">
+          <MapPin className="h-3.5 w-3.5" /> {ponto.rua}, {ponto.bairro} <span className="text-white/50">(ponto de teste)</span>
+        </p>
       </div>
 
       {erro && (
-        <div className="relative z-10 mx-4 mt-6 rounded-2xl bg-white p-4 text-tinta">
-          <p className="text-[14px] font-semibold">{erro}</p>
-          <p className="mt-1 text-[12.5px] text-suave">Sem problema: use uma foto de exemplo fictícia para continuar o teste.</p>
-          <button onClick={() => setExemplos(true)} className="mt-3 w-full rounded-xl bg-marca py-3 text-[14px] font-semibold text-white">
+        <div className="relative z-10 mx-4 mt-6 rounded-2xl bg-white p-4 text-black">
+          <p className="text-[15px] font-semibold">{erro}</p>
+          <p className="mt-1 text-[13px] text-black/55">Sem problema: use uma foto de exemplo fictícia para continuar o teste.</p>
+          <Button large rounded className="mt-3" onClick={() => setExemplos(true)}>
             Escolher foto de exemplo
-          </button>
+          </Button>
         </div>
       )}
 
-      {pronta && (
-        <div className="pointer-events-none relative z-0 flex flex-1 items-center justify-center">
+      <div className="pointer-events-none relative flex flex-1 items-center justify-center">
+        {pronta && (
           <div className="relative h-56 w-64">
-            {["left-0 top-0 border-l-4 border-t-4", "right-0 top-0 border-r-4 border-t-4", "bottom-0 left-0 border-b-4 border-l-4", "bottom-0 right-0 border-b-4 border-r-4"].map(
+            {["left-0 top-0 border-l-[3px] border-t-[3px]", "right-0 top-0 border-r-[3px] border-t-[3px]", "bottom-0 left-0 border-b-[3px] border-l-[3px]", "bottom-0 right-0 border-b-[3px] border-r-[3px]"].map(
               (c) => (
-                <span key={c} className={`absolute h-8 w-8 rounded-sm border-white/90 ${c}`} />
+                <span key={c} className={`absolute h-7 w-7 border-[#ffd60a] ${c}`} />
               ),
             )}
           </div>
-        </div>
-      )}
-      {!pronta && <div className="flex-1" />}
+        )}
+      </div>
 
-      <div className="relative z-10 bg-gradient-to-t from-black/80 to-transparent px-6 pb-6 pt-8">
-        <p className="mb-4 text-center text-[13px] font-medium">Enquadre o problema e toque para fotografar</p>
+      <div className="relative z-10 bg-black/55 px-6 pb-[max(env(safe-area-inset-bottom),20px)] pt-4 backdrop-blur-md">
+        <p className="mb-1 flex items-center justify-center gap-1.5 text-[12.5px] text-white/75">
+          <Info className="h-3.5 w-3.5" /> Só fotos tiradas agora, pelo app. Sem galeria.
+        </p>
+        <p className="mb-4 text-center text-[13px] font-semibold text-[#ffd60a]">FOTO</p>
         <div className="flex items-center justify-between">
-          <button onClick={() => setExemplos(true)} className="flex w-16 flex-col items-center gap-1 text-[10.5px] text-white/85">
+          <button onClick={() => setExemplos(true)} className="flex w-16 flex-col items-center gap-1 text-[11px] text-white/85">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-white/15"><ImageIcon className="h-5 w-5" /></span>
             Exemplo
           </button>
@@ -204,47 +192,36 @@ export function TelaCamera({
             onClick={fotografar}
             disabled={!pronta || ocupado}
             aria-label="Fotografar"
-            className="grid h-[74px] w-[74px] place-items-center rounded-full border-4 border-white disabled:opacity-40"
+            className="grid h-[76px] w-[76px] place-items-center rounded-full border-[4px] border-white disabled:opacity-40"
           >
-            <span className="h-[58px] w-[58px] rounded-full bg-white" />
+            <span className="h-[62px] w-[62px] rounded-full bg-white transition active:scale-90" />
           </button>
-          <button onClick={() => setFrontal((f) => !f)} className="flex w-16 flex-col items-center gap-1 text-[10.5px] text-white/85">
+          <button onClick={() => setFrontal((f) => !f)} className="flex w-16 flex-col items-center gap-1 text-[11px] text-white/85">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-white/15"><RefreshCw className="h-5 w-5" /></span>
             Virar
           </button>
         </div>
       </div>
 
-      {exemplos && (
-        <div className="absolute inset-0 z-30 flex items-end bg-black/50" onClick={() => setExemplos(false)}>
-          <div className="subir w-full rounded-t-3xl bg-white px-5 pb-6 pt-4 text-tinta" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-[16px] font-bold">Foto de exemplo (fictícia)</h2>
-              <button onClick={() => setExemplos(false)} aria-label="Fechar" className="rounded-full p-1.5 text-suave hover:bg-slate-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="text-[12.5px] text-suave">A foto é desenhada na hora e recebe data, hora e hash, como uma foto real.</p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {CATEGORIAS.map((c) => (
-                <button
-                  key={c.id}
-                  disabled={ocupado}
-                  onClick={() => usarExemplo(c.id)}
-                  className="rounded-xl border border-slate-200 px-2 py-3 text-[12.5px] font-medium hover:border-marca/50 hover:bg-marca-clara/40"
-                >
-                  {c.curto}
-                </button>
-              ))}
-            </div>
+      <Folha aberta={exemplos} aoFechar={() => setExemplos(false)}>
+        <div className="text-black">
+          <div className="flex items-center justify-between px-4 pb-1 pt-4">
+            <h2 className="text-[17px] font-semibold">Foto de exemplo (fictícia)</h2>
+            <Link onClick={() => setExemplos(false)}>Fechar</Link>
           </div>
+          <BlockFooter className="!mt-1">A foto é desenhada na hora e recebe data, hora e hash, como uma foto real.</BlockFooter>
+          <List strong inset dividers className="!mb-8">
+            {CATEGORIAS.map((c) => (
+              <ListItem key={c.id} link onClick={() => !ocupado && usarExemplo(c.id)} title={c.nome} />
+            ))}
+          </List>
         </div>
-      )}
+      </Folha>
     </div>
   );
 }
 
-/* ---------------- Tela 03: confirmar relato ---------------- */
+/* ---------------- confirmar relato ---------------- */
 
 export function TelaConfirmar({
   r,
@@ -258,57 +235,42 @@ export function TelaConfirmar({
   aoVoltar: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col bg-white">
-      <header className="flex items-center gap-2 border-b border-slate-100 px-3 py-3">
-        <button onClick={aoVoltar} aria-label="Voltar" className="rounded-full p-1.5 hover:bg-slate-100">
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <h1 className="whitespace-nowrap text-[17px] font-bold">Confirmar relato</h1>
-      </header>
-      <div className="sem-barra flex-1 space-y-5 overflow-y-auto px-4 pb-4 pt-4">
-        <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={r.foto.miniatura} alt="Foto do problema" className="h-16 w-20 rounded-lg object-cover" />
-          <div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-marca-clara px-2.5 py-1 text-[11.5px] font-semibold text-marca">
-              <Camera className="h-3.5 w-3.5" /> {r.foto.exemplo ? "Foto de exemplo" : "Foto tirada agora"} · {new Date(r.foto.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-            </span>
-            <p className="mt-1 text-[11.5px] text-suave">{fmtData(r.foto.em)} · câmera do app</p>
-          </div>
-        </div>
+    <Page className="flex flex-col">
+      <Navbar title="Confirmar relato" left={<NavbarBackLink text="Câmera" showText onClick={aoVoltar} />} />
+      <div className="flex-1">
+        <List strong inset className="!mt-4">
+          <ListItem
+            media={<Miniatura src={r.foto.miniatura} l={64} a={52} />}
+            title={r.foto.exemplo ? "Foto de exemplo" : "Foto tirada agora"}
+            subtitle={<span className="text-black/50">{fmtData(r.foto.em)} às {new Date(r.foto.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · câmera do app</span>}
+          />
+        </List>
 
-        <section>
-          <h2 className="mb-2 text-[13px] font-semibold">Categoria</h2>
+        <BlockTitle>Categoria</BlockTitle>
+        <Block strong inset className="!py-3">
           <div className="flex flex-wrap gap-2">
             {CATEGORIAS.map((c) => {
               const ativo = r.categoria === c.id;
               return (
-                <button
+                <Chip
                   key={c.id}
+                  component="button"
                   onClick={() => mudar({ categoria: c.id })}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium ${
-                    ativo ? "border-marca bg-marca text-white" : "border-slate-200 text-tinta hover:border-slate-300"
-                  }`}
+                  outline={!ativo}
+                  className={`!m-0 !h-8 !px-3 !text-[14px] ${ativo ? "!bg-primary !text-white" : ""}`}
                 >
-                  {ativo && <CheckCircle2 className="h-3.5 w-3.5" />}
                   {c.curto}
-                  {c.id === r.sugerida && (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${ativo ? "bg-white/20" : "bg-marca-clara text-marca"}`}>
-                      sugerido
-                    </span>
-                  )}
-                </button>
+                  {c.id === r.sugerida && <span className={`ml-1.5 text-[11px] ${ativo ? "text-white/80" : "text-primary"}`}>sugerido</span>}
+                </Chip>
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11px] text-suave">
-            A sugestão automática pela foto (RF005) é simulada no MVP{r.foto.exemplo ? ": usa a categoria da foto de exemplo." : "."} Confirme ou troque.
-          </p>
-        </section>
+        </Block>
+        <BlockFooter>A sugestão automática pela foto (RF005) é simulada no MVP{r.foto.exemplo ? " e usa a categoria da foto de exemplo" : ""}. Confirme ou troque.</BlockFooter>
 
-        <section>
-          <h2 className="mb-2 text-[13px] font-semibold">Local</h2>
-          <div className="h-44 overflow-hidden rounded-xl border border-slate-200">
+        <BlockTitle>Local</BlockTitle>
+        <List strong inset>
+          <div className="h-44 overflow-hidden">
             <Mapa
               centro={[r.ponto.lat, r.ponto.lng]}
               zoom={18}
@@ -317,44 +279,36 @@ export function TelaConfirmar({
               arrastavel={{ lat: r.lat, lng: r.lng, ancora: [r.ponto.lat, r.ponto.lng], raioMax: RAIO_AJUSTE, aoMover: (lat, lng) => mudar({ lat, lng }) }}
             />
           </div>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-suave">
-            <Move className="h-3.5 w-3.5" /> Arraste o pino para ajustar (até {RAIO_AJUSTE} m).
-          </p>
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold">
-            <MapPin className="h-4 w-4 text-marca" /> {r.ponto.rua}, {r.ponto.bairro}, Maravilha – SC
-          </p>
-          <p className="ml-5 text-[11px] text-suave">Ponto fictício de teste. Sua localização real não é enviada.</p>
-        </section>
+          <ListItem media={<MapPin className="h-5 w-5 text-primary" />} title={`${r.ponto.rua}, ${r.ponto.bairro}`} subtitle={<span className="text-black/50">Maravilha – SC · ponto fictício de teste</span>} />
+        </List>
+        <BlockFooter>Arraste o pino para ajustar (até {RAIO_AJUSTE} m). Sua localização real não é enviada.</BlockFooter>
 
-        <section>
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-[13px] font-semibold">
-              Descrição <span className="font-normal text-suave">(opcional)</span>
-            </h2>
-            <span className="text-[11px] text-suave">{r.descricao.length}/200</span>
-          </div>
-          <textarea
+        <BlockTitle>Descrição (opcional)</BlockTitle>
+        <List strong inset>
+          <ListInput
+            type="textarea"
             value={r.descricao}
             maxLength={200}
-            rows={3}
-            onChange={(e) => mudar({ descricao: e.target.value })}
             placeholder="Ex.: buraco grande perto da faixa de pedestres"
-            className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-[14px] outline-none focus:border-marca"
+            inputClassName="!h-24 resize-none"
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => mudar({ descricao: e.target.value })}
           />
-          <p className="text-[11px] text-suave">Não escreva nomes, telefones ou outros dados pessoais.</p>
-        </section>
+        </List>
+        <BlockFooter>{r.descricao.length}/200 · não escreva nomes, telefones ou outros dados pessoais.</BlockFooter>
       </div>
-      <div className="border-t border-slate-100 px-4 pb-3 pt-3">
-        <button onClick={aoContinuar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white">
-          Continuar <ArrowRight className="h-4 w-4" />
-        </button>
-        <FaixaMvp className="mt-2" />
+      <div className="sticky bottom-0 z-10 border-t border-black/10 bg-[#f2f2f7]/95 pt-3 backdrop-blur">
+        <Block className="!my-0">
+          <Button large rounded onClick={aoContinuar}>
+            Continuar
+          </Button>
+        </Block>
+        <Rodape />
       </div>
-    </div>
+    </Page>
   );
 }
 
-/* ---------------- Tela 04: já existe aqui? ---------------- */
+/* ---------------- já existe aqui? ---------------- */
 
 export function TelaDuplicata({
   r,
@@ -372,70 +326,65 @@ export function TelaDuplicata({
   aoVoltar: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col bg-white">
-      <header className="px-3 pt-3">
-        <button onClick={aoVoltar} aria-label="Voltar" className="rounded-full p-1.5 hover:bg-slate-100">
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-      </header>
-      <div className="sem-barra flex-1 overflow-y-auto px-4">
-        <h1 className="text-[21px] font-bold leading-tight">Já existe um relato aqui</h1>
-        <p className="mt-1 text-[13px] text-suave">
-          Encontramos 1 ocorrência aberta da mesma categoria a {Math.round(distancia)} m de você.
-        </p>
-        <div className="mt-4 h-44 overflow-hidden rounded-xl border border-slate-200">
-          <Mapa
-            centro={[r.lat, r.lng]}
-            zoom={18}
-            enquadrar
-            className="h-full w-full"
-            linhas={[[[r.lat, r.lng], [existente.lat, existente.lng]]]}
-            marcadores={[
-              { id: "voce", lat: r.lat, lng: r.lng, cor: "#1e4fa3", tipo: "voce", rotulo: "Você" },
-              { id: existente.id, lat: existente.lat, lng: existente.lng, cor: "#d97706", rotulo: `${Math.round(distancia)} m` },
-            ]}
-          />
+    <Page className="flex flex-col">
+      <Navbar title="Relato parecido" left={<NavbarBackLink text="Voltar" showText onClick={aoVoltar} />} />
+      <div className="flex-1">
+        <div className="px-4 pt-5">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight">Já existe um relato aqui</h1>
+          <p className="mt-1 text-[15px] text-black/55">
+            Há 1 ocorrência aberta da mesma categoria a {Math.round(distancia)} m de você.
+          </p>
         </div>
-        <div className="mt-2 flex gap-4 text-[11.5px] text-suave">
-          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-marca" /> Seu local</span>
-          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> Ocorrência existente</span>
-        </div>
-        <div className="mt-4 flex gap-3 rounded-2xl border border-slate-200 p-3 shadow-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={existente.miniatura} alt="" className="h-[72px] w-[84px] rounded-lg object-cover" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[14px] font-semibold">{categoria(existente.categoria).nome}</span>
-              <StatusChip status={existente.status} visao="cidadao" />
-            </div>
-            <p className="protocolo mt-0.5 text-[12px] text-suave">{existente.protocolo}</p>
-            <p className="mt-1 flex items-center gap-1 text-[12px] text-suave">
-              <CalendarDays className="h-3.5 w-3.5" /> Aberta em {fmtData(existente.recebidaEm)}
-            </p>
-            <p className="flex items-center gap-1 text-[12px] text-suave">
-              <Users className="h-3.5 w-3.5" /> {existente.apoios.length} {existente.apoios.length === 1 ? "apoio" : "apoios"}
-            </p>
+        <List strong inset>
+          <div className="h-44 overflow-hidden">
+            <Mapa
+              centro={[r.lat, r.lng]}
+              zoom={18}
+              enquadrar
+              className="h-full w-full"
+              linhas={[[[r.lat, r.lng], [existente.lat, existente.lng]]]}
+              marcadores={[
+                { id: "voce", lat: r.lat, lng: r.lng, cor: "#1e4fa3", tipo: "voce", rotulo: "Você" },
+                { id: existente.id, lat: existente.lat, lng: existente.lng, cor: "#b25000", rotulo: `${Math.round(distancia)} m` },
+              ]}
+            />
           </div>
-        </div>
+          <ListItem
+            media={<Miniatura src={existente.miniatura} l={64} a={52} />}
+            title={categoria(existente.categoria).nome}
+            after={<Estado status={existente.status} />}
+            subtitle={<span className="protocolo text-black/50">{existente.protocolo}</span>}
+            text={
+              <span className="text-black/50">
+                Aberta em {fmtData(existente.recebidaEm)} · {existente.apoios.length} {existente.apoios.length === 1 ? "apoio" : "apoios"}
+              </span>
+            }
+          />
+        </List>
+        <BlockFooter>Azul: seu local. Laranja: ocorrência existente. Apoiar aumenta a prioridade e evita relatos repetidos.</BlockFooter>
       </div>
-      <div className="px-4 pb-3 pt-3">
-        <button onClick={aoApoiar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white">
-          <ThumbsUp className="h-[18px] w-[18px]" /> Eu também vi (+1 apoio)
-        </button>
-        <p className="mt-1.5 text-center text-[11.5px] text-suave">Apoiar aumenta a prioridade e evita relatos repetidos.</p>
-        <button onClick={aoOutro} className="mt-2 w-full rounded-xl border border-marca/40 py-3 text-[14px] font-semibold text-marca">
-          É outro problema, continuar meu relato
-        </button>
-        <FaixaMvp className="mt-2" />
+      <div className="sticky bottom-0 z-10 border-t border-black/10 bg-[#f2f2f7]/95 pt-3 backdrop-blur">
+        <Block className="!my-0 space-y-2">
+          <Button large rounded onClick={aoApoiar}>
+            <ThumbsUp className="mr-2 h-5 w-5" /> Eu também vi (+1 apoio)
+          </Button>
+          <Button large rounded clear onClick={aoOutro}>
+            É outro problema, continuar meu relato
+          </Button>
+        </Block>
+        <Rodape />
       </div>
-    </div>
+    </Page>
   );
 }
 
 /* ---------------- confirmação biométrica (simulada) ---------------- */
 
-export function FolhaBiometria({ aoConfirmar, aoCancelar }: { aoConfirmar: () => Promise<void>; aoCancelar: () => void }) {
+export function FolhaBiometria({ aberta, aoConfirmar, aoCancelar }: { aberta: boolean; aoConfirmar: () => Promise<void>; aoCancelar: () => void }) {
   const [estado, setEstado] = useState<"espera" | "lendo" | "enviando">("espera");
+  useEffect(() => {
+    if (aberta) setEstado("espera");
+  }, [aberta]);
   async function tocar() {
     setEstado("lendo");
     await new Promise((r) => setTimeout(r, 900));
@@ -443,35 +392,33 @@ export function FolhaBiometria({ aoConfirmar, aoCancelar }: { aoConfirmar: () =>
     await aoConfirmar();
   }
   return (
-    <div className="absolute inset-0 z-40 flex items-end bg-black/45">
-      <div className="subir w-full rounded-t-3xl bg-white px-6 pb-7 pt-5 text-center">
-        <h2 className="text-[17px] font-bold">Confirme o envio</h2>
-        <p className="mt-1 text-[13px] text-suave">Use a biometria do aparelho (digital ou rosto).</p>
+    <Folha aberta={aberta} aoFechar={estado === "espera" ? aoCancelar : undefined}>
+      <div className="px-6 pb-8 pt-6 text-center">
+        <h2 className="text-[19px] font-semibold">Confirme o envio</h2>
+        <p className="mt-1 text-[15px] text-black/55">Use a biometria do aparelho (digital ou rosto).</p>
         <button
           onClick={tocar}
           disabled={estado !== "espera"}
-          className={`mx-auto mt-5 grid h-24 w-24 place-items-center rounded-full border-2 transition ${
-            estado === "espera" ? "border-marca/30 bg-marca-clara text-marca" : "border-ok/40 bg-ok-claro text-ok"
-          }`}
+          className={`mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full transition ${estado === "espera" ? "bg-primary/10 text-primary" : "bg-[#248a3d]/12 text-[#248a3d]"}`}
           aria-label="Tocar para confirmar com a biometria"
         >
-          <Fingerprint className={`h-12 w-12 ${estado === "lendo" ? "animate-pulse" : ""}`} />
+          <Fingerprint className={`h-14 w-14 ${estado === "lendo" ? "animate-pulse" : ""}`} strokeWidth={1.5} />
         </button>
-        <p className="mt-3 text-[13px] font-medium">
+        <p className="mt-4 text-[15px] font-medium">
           {estado === "espera" ? "Toque no sensor para confirmar" : estado === "lendo" ? "Lendo biometria…" : "Enviando relato…"}
         </p>
-        <p className="mt-1 text-[11px] text-suave">No MVP esta etapa é simulada; nenhum dado biométrico é lido ou guardado.</p>
+        <p className="mt-1 text-[12px] text-black/45">No MVP esta etapa é simulada; nenhum dado biométrico é lido ou guardado.</p>
         {estado === "espera" && (
-          <button onClick={aoCancelar} className="mt-4 text-[13px] font-semibold text-suave underline">
+          <Button clear large rounded className="mt-4" onClick={aoCancelar}>
             Cancelar
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </Folha>
   );
 }
 
-/* ---------------- Tela 05: envio e selo ---------------- */
+/* ---------------- envio e selo ---------------- */
 
 export function TelaEnviado({
   o,
@@ -499,111 +446,119 @@ export function TelaEnviado({
 
   if (modo === "apoio") {
     return (
-      <div className="flex h-full flex-col items-center bg-white px-6 pb-4 pt-14 text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-ok-claro text-ok">
-          <ThumbsUp className="h-8 w-8" />
-        </span>
-        <h1 className="mt-4 text-[22px] font-bold">Apoio registrado</h1>
-        <p className="protocolo mt-1 text-[15px] font-semibold text-marca">{o.protocolo}</p>
-        <p className="mt-3 text-[14px] text-suave">
-          Agora são <b className="text-tinta">{o.apoios.length} apoios</b>. Cada apoio aumenta a prioridade da ocorrência na fila da prefeitura.
-        </p>
-        <div className="mt-auto w-full space-y-2">
-          {aoAvaliar && <CartaoAvaliar aoAvaliar={aoAvaliar} />}
-          <button onClick={aoInicio} className="w-full rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white">
-            Voltar ao início
-          </button>
-          <FaixaMvp />
+      <Page className="flex flex-col">
+        <div className="flex-1 px-6 pt-20 text-center">
+          <ThumbsUp className="mx-auto h-14 w-14 text-[#248a3d]" strokeWidth={1.6} />
+          <h1 className="mt-4 text-[26px] font-bold tracking-tight">Apoio registrado</h1>
+          <p className="protocolo mt-1 text-[17px] font-semibold text-primary">{o.protocolo}</p>
+          <p className="mt-3 text-[15px] text-black/55">
+            Agora são {o.apoios.length} apoios. Cada apoio aumenta a prioridade da ocorrência na fila da prefeitura.
+          </p>
         </div>
-      </div>
+        {aoAvaliar && (
+          <List strong inset>
+            <ItemAvaliar aoAvaliar={aoAvaliar} />
+          </List>
+        )}
+        <Block>
+          <Button large rounded onClick={aoInicio}>
+            Voltar ao início
+          </Button>
+        </Block>
+        <Rodape />
+      </Page>
     );
   }
 
   const segundos = o.tempoRegistroMs ? Math.round(o.tempoRegistroMs / 1000) : null;
   return (
-    <div className="flex h-full flex-col bg-white">
-      <div className="sem-barra flex-1 overflow-y-auto px-5 pt-4">
-        <div className="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11.5px] text-suave">
-          <Fingerprint className="h-3.5 w-3.5" /> Envio confirmado com a biometria do aparelho
-        </div>
-        <div className="mt-4 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ok-claro text-ok">
-            <CheckCircle2 className="h-8 w-8" />
-          </span>
-          <h1 className="mt-3 text-[22px] font-bold">Relato enviado</h1>
-        </div>
-        <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-          <div>
-            <p className="text-[10.5px] font-semibold tracking-wider text-suave">PROTOCOLO</p>
-            <p className="protocolo text-[19px] font-bold text-marca">{o.protocolo}</p>
+    <Page className="flex flex-col">
+      <div className="flex-1">
+        <div className="px-6 pt-10 text-center">
+          <CheckCircle2 className="mx-auto h-14 w-14 text-[#248a3d]" strokeWidth={1.6} />
+          <h1 className="mt-3 text-[26px] font-bold tracking-tight">Relato enviado</h1>
+          <p className="mt-1 flex items-center justify-center gap-1 text-[13px] text-black/50">
+            <Fingerprint className="h-3.5 w-3.5" /> Envio confirmado com a biometria do aparelho
+          </p>
+          <div className="mt-4">
+            <Selo selo={o.selo} grande />
           </div>
-          <button onClick={copiar} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12px] font-medium">
-            <Copy className="h-3.5 w-3.5" /> {copiado ? "Copiado" : "Copiar"}
-          </button>
-        </div>
-        <div className="mt-4 text-center">
-          <SeloChip selo={o.selo} grande />
           {o.selo !== "verificado" && (
-            <p className="mx-auto mt-2 max-w-[300px] text-[12px] text-suave">
+            <p className="mx-auto mt-2 max-w-[300px] text-[13px] text-black/55">
               {o.selo === "em_analise"
                 ? "Uma verificação não passou. Um servidor revisa o relato antes de encaminhar."
                 : "Uma verificação grave falhou. Um servidor revisa e você recebe a resposta com o motivo."}
             </p>
           )}
         </div>
-        <div className="mt-4 rounded-xl bg-slate-50 p-3.5">
-          <p className="mb-2 text-[13px] font-semibold">Verificações</p>
-          <ul className="space-y-1.5">
-            {o.verificacoes.map((v) => (
-              <li key={v.chave} className="flex items-start gap-2 text-[12.5px]">
-                {v.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : <XCircle className={`mt-0.5 h-4 w-4 shrink-0 ${v.grave ? "text-perigo" : "text-alerta"}`} />}
-                <span>
-                  <b className="font-medium">{v.nome}:</b> <span className="text-suave">{v.detalhe}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12.5px] text-suave">
-          <span className="flex items-center gap-1">
-            <CalendarDays className="h-4 w-4" /> Prazo de resposta: até <b className="text-tinta">{fmtData(o.prazo)}</b>
-          </span>
-          {segundos != null && (
-            <span className="flex items-center gap-1">
-              <Timer className="h-4 w-4" /> Registrado em <b className="text-tinta">{segundos} s</b>
-            </span>
-          )}
-        </div>
+
+        <List strong inset dividers>
+          <ListItem
+            header="Protocolo"
+            title={<span className="protocolo text-[20px] font-semibold text-primary">{o.protocolo}</span>}
+            after={
+              <Button small rounded tonal inline onClick={copiar}>
+                {copiado ? "Copiado" : "Copiar"}
+              </Button>
+            }
+          />
+          <ListItem title="Prazo de resposta" after={fmtData(o.prazo)} />
+          {segundos != null && <ListItem title="Tempo de registro" after={`${segundos} s`} />}
+        </List>
+
+        <BlockTitle>Verificações</BlockTitle>
+        <List strong inset dividers>
+          {o.verificacoes.map((v) => (
+            <ListItem
+              key={v.chave}
+              media={
+                v.ok ? (
+                  <CheckCircle2 className="h-5 w-5" style={{ color: COR_SELO.verificado }} />
+                ) : (
+                  <XCircle className="h-5 w-5" style={{ color: v.grave ? COR_SELO.bloqueado : COR_SELO.em_analise }} />
+                )
+              }
+              title={v.nome}
+              text={<span className="text-black/50">{v.detalhe}</span>}
+            />
+          ))}
+        </List>
+
         {aoAvaliar && (
-          <div className="mt-4">
-            <CartaoAvaliar aoAvaliar={aoAvaliar} />
-          </div>
+          <List strong inset>
+            <ItemAvaliar aoAvaliar={aoAvaliar} />
+          </List>
         )}
       </div>
-      <div className="px-5 pb-3 pt-3">
-        <button onClick={aoAcompanhar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white">
-          Acompanhar pedido <ArrowRight className="h-4 w-4" />
-        </button>
-        <button onClick={aoInicio} className="mt-2 w-full py-1.5 text-[13.5px] font-semibold text-marca underline">
-          Voltar ao início
-        </button>
-        <FaixaMvp className="mt-1" />
+      <div className="sticky bottom-0 z-10 border-t border-black/10 bg-[#f2f2f7]/95 pt-3 backdrop-blur">
+        <Block className="!my-0 space-y-1">
+          <Button large rounded onClick={aoAcompanhar}>
+            Acompanhar pedido
+          </Button>
+          <Button large rounded clear onClick={aoInicio}>
+            Voltar ao início
+          </Button>
+        </Block>
+        <Rodape />
       </div>
-    </div>
+    </Page>
   );
 }
 
-export function CartaoAvaliar({ aoAvaliar }: { aoAvaliar: () => void }) {
+/** Convite para a avaliação, como item de lista. */
+export function ItemAvaliar({ aoAvaliar }: { aoAvaliar: () => void }) {
   return (
-    <button onClick={aoAvaliar} className="flex w-full items-center gap-3 rounded-xl border border-marca/30 bg-marca-clara/60 p-3 text-left">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marca text-white">
-        <CheckCircle2 className="h-5 w-5" />
-      </span>
-      <span className="flex-1">
-        <span className="block text-[13.5px] font-semibold text-marca">Avalie o app (1 minuto)</span>
-        <span className="block text-[12px] text-suave">10 perguntas rápidas e anônimas. Sua resposta entra no trabalho.</span>
-      </span>
-      <ArrowRight className="h-4 w-4 text-marca" />
-    </button>
+    <ListItem
+      link
+      onClick={aoAvaliar}
+      media={
+        <span className="grid h-[29px] w-[29px] place-items-center rounded-[7px] bg-primary text-white">
+          <CheckCircle2 className="h-[18px] w-[18px]" />
+        </span>
+      }
+      title="Avalie o app (1 minuto)"
+      subtitle={<span className="text-black/50">10 perguntas rápidas e anônimas</span>}
+      chevronIcon={<ChevronRight className="h-4 w-4 text-black/25" />}
+    />
   );
 }

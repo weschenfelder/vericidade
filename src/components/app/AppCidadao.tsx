@@ -2,23 +2,24 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { App, Block, BlockFooter, BlockTitle, Button, Dialog, DialogButton, List, ListItem, Navbar, Page, Tabbar, TabbarLink, Toast, Toggle } from "konsta/react";
 import {
   Camera,
-  ChevronRight,
   ClipboardList,
   ExternalLink,
   FileText,
-  Home,
+  House,
   LayoutDashboard,
   LogOut,
-  MapPin,
   ShieldAlert,
+  ShieldX,
   Trash2,
   User,
 } from "lucide-react";
-import { FaixaMvp, Logo, SeloChip, StatusChip } from "@/components/ui";
+import { Logo } from "@/components/ui";
 import { TelaAviso, TelaEntrada } from "./Entrada";
-import { CartaoAvaliar, FolhaBiometria, TelaCamera, TelaConfirmar, TelaDuplicata, TelaEnviado, type PontoTeste, type Rascunho } from "./Registro";
+import { FolhaBiometria, ItemAvaliar, TelaCamera, TelaConfirmar, TelaDuplicata, TelaEnviado, type PontoTeste, type Rascunho } from "./Registro";
+import { Estado, IconeAjuste, Iniciais, Miniatura, Rodape, Selo } from "./kit";
 import { TelaPedidos } from "./Pedidos";
 import { TelaAvaliacao } from "./Avaliacao";
 import { categoria, NOMES_NIVEL, pertoDe, RAIO_BUSCA, sortearPontoDeTeste } from "@/lib/dados";
@@ -30,7 +31,7 @@ import { dispositivoId, segredo, sessao } from "@/lib/sessao";
 import { calcularSelo, verificar } from "@/lib/verificacao";
 import type { Categoria, Ocorrencia, Persona } from "@/lib/tipos";
 
-const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-slate-200" /> });
+const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-black/5" /> });
 
 type Tela = "carregando" | "aviso" | "entrada" | "inicio" | "camera" | "confirmar" | "duplicata" | "enviado" | "pedidos" | "perfil" | "avaliacao";
 
@@ -54,6 +55,7 @@ export default function AppCidadao() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [avaliou, setAvaliou] = useState(false);
   const [simFalso, setSimFalso] = useState(false);
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
 
   const mostrar = (msg: string) => {
     setAviso(msg);
@@ -202,7 +204,7 @@ export default function AppCidadao() {
   }
 
   async function apagarMeusDados() {
-    if (!confirm("Apagar todos os seus relatos e avaliações de teste deste aparelho? Isso não pode ser desfeito.")) return;
+    setConfirmarApagar(false);
     await repo.apagarMeusDados(segredo(), dispId);
     // A avaliação também foi apagada: libera responder de novo.
     sessao.desmarcarAvaliou();
@@ -216,7 +218,7 @@ export default function AppCidadao() {
   let conteudo: React.ReactNode = null;
   let comNavegacao = false;
 
-  if (tela === "carregando") conteudo = <div className="grid h-full place-items-center"><Logo tamanho="lg" /></div>;
+  if (tela === "carregando") conteudo = <Page className="grid place-items-center !bg-white"><Logo tamanho="lg" /></Page>;
   else if (tela === "aviso")
     conteudo = (
       <TelaAviso
@@ -321,7 +323,7 @@ export default function AppCidadao() {
           setVoltarDoAviso("perfil");
           setTela("aviso");
         }}
-        aoApagar={apagarMeusDados}
+        aoApagar={() => setConfirmarApagar(true)}
         aoSair={() => {
           sessao.definirPersona(null);
           setPersona(null);
@@ -344,43 +346,46 @@ export default function AppCidadao() {
     );
   }
 
+
   return (
-    <div className="relative mx-auto flex h-dvh max-w-[480px] flex-col overflow-hidden bg-white shadow-xl shadow-slate-300/40">
-      <div className="relative min-h-0 flex-1">{conteudo}</div>
-      {comNavegacao && <Navegacao tela={tela} ir={setTela} registrar={abrirCamera} />}
-      {bio && <FolhaBiometria aoCancelar={() => setBio(null)} aoConfirmar={bio === "novo" ? enviarNovo : enviarApoio} />}
-      {aviso && (
-        <div className="subir absolute left-4 right-4 top-4 z-50 rounded-xl bg-tinta px-4 py-3 text-center text-[13px] font-medium text-white shadow-lg">
-          {aviso}
-        </div>
-      )}
-    </div>
+    <App theme="ios" safeAreas className="!min-h-0 bg-[#d9dce3]">
+      <div className="relative mx-auto h-dvh max-w-[480px] overflow-hidden bg-[#f2f2f7] sm:shadow-2xl">
+        {conteudo}
+        {comNavegacao && <Navegacao tela={tela} ir={setTela} registrar={abrirCamera} />}
+        <FolhaBiometria aberta={bio !== null} aoCancelar={() => setBio(null)} aoConfirmar={bio === "apoio" ? enviarApoio : enviarNovo} />
+        <Toast position="center" opened={aviso !== null} className="!bottom-24">
+          <span className="text-[14px]">{aviso}</span>
+        </Toast>
+        <Dialog
+          opened={confirmarApagar}
+          onBackdropClick={() => setConfirmarApagar(false)}
+          title="Apagar dados de teste?"
+          content="Seus relatos e avaliações de teste feitos neste aparelho serão apagados. Isso não pode ser desfeito."
+          buttons={
+            <>
+              <DialogButton onClick={() => setConfirmarApagar(false)}>Cancelar</DialogButton>
+              <DialogButton strong onClick={apagarMeusDados} className="!text-[#d70015]">
+                Apagar
+              </DialogButton>
+            </>
+          }
+        />
+      </div>
+    </App>
   );
 }
 
 /* ---------------- navegação inferior ---------------- */
 
 function Navegacao({ tela, ir, registrar }: { tela: Tela; ir: (t: Tela) => void; registrar: () => void }) {
-  const item = (t: Tela, nome: string, Icone: typeof Home) => (
-    <button onClick={() => ir(t)} className={`flex flex-1 flex-col items-center gap-0.5 pt-2 text-[10.5px] font-medium ${tela === t ? "text-marca" : "text-suave"}`}>
-      <span className={`grid h-7 w-12 place-items-center rounded-full ${tela === t ? "bg-marca-clara" : ""}`}>
-        <Icone className="h-5 w-5" />
-      </span>
-      {nome}
-    </button>
-  );
+  const icone = (I: typeof House) => <I className="h-6 w-6" strokeWidth={1.8} />;
   return (
-    <nav className="relative flex border-t border-slate-200 bg-white pb-[max(env(safe-area-inset-bottom),8px)]">
-      {item("inicio", "Início", Home)}
-      <button onClick={registrar} className="flex flex-1 flex-col items-center text-[10.5px] font-semibold text-marca">
-        <span className="-mt-5 grid h-14 w-14 place-items-center rounded-full bg-marca text-white shadow-lg shadow-marca/30 ring-4 ring-white">
-          <Camera className="h-6 w-6" />
-        </span>
-        Registrar
-      </button>
-      {item("pedidos", "Meus pedidos", ClipboardList)}
-      {item("perfil", "Perfil", User)}
-    </nav>
+    <Tabbar labels icons className="!absolute bottom-0 left-0">
+      <TabbarLink active={tela === "inicio"} onClick={() => ir("inicio")} icon={icone(House)} label="Início" />
+      <TabbarLink active={false} onClick={registrar} icon={icone(Camera)} label="Registrar" />
+      <TabbarLink active={tela === "pedidos"} onClick={() => ir("pedidos")} icon={icone(ClipboardList)} label="Meus pedidos" />
+      <TabbarLink active={tela === "perfil"} onClick={() => ir("perfil")} icon={icone(User)} label="Perfil" />
+    </Tabbar>
   );
 }
 
@@ -412,87 +417,92 @@ function Inicio({
   const recentes = [...lista].filter((o) => o.selo !== "bloqueado" && o.status !== "recusado").sort((a, b) => b.recebidaEm - a.recebidaEm).slice(0, 5);
 
   return (
-    <div className="sem-barra h-full overflow-y-auto bg-fundo">
-      <header className="flex items-center justify-between bg-white px-4 pb-3 pt-4">
-        <Logo tamanho="sm" />
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-suave">{NOMES_NIVEL[persona.nivel]}</span>
-      </header>
-      <div className="space-y-3 px-3 pb-4">
-        <div className="rounded-2xl bg-gradient-to-br from-marca to-marca-escura p-4 text-white">
-          <p className="text-[13px] opacity-85">Olá, {persona.nome.split(" ")[0]} <span className="opacity-70">(pessoa fictícia)</span></p>
-          <p className="mt-1 text-[19px] font-bold leading-snug">Viu um problema na rua?</p>
-          <p className="text-[12.5px] opacity-85">Fotografe, envie e acompanhe até a solução.</p>
-          <button onClick={aoRegistrar} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-[15px] font-semibold text-marca">
-            <Camera className="h-5 w-5" /> Registrar agora
-          </button>
-        </div>
+    <Page className="pb-28">
+      <Navbar
+        large
+        title={`Olá, ${persona.nome.split(" ")[0]}`}
+        subtitle="Pessoa fictícia"
+        right={<span className="pr-1 text-[13px] text-black/45">{NOMES_NIVEL[persona.nivel]}</span>}
+      />
+      <Block strong inset className="!mt-2 text-center">
+        <p className="text-[17px] font-semibold">Viu um problema na rua?</p>
+        <p className="mt-0.5 text-[14px] text-black/50">Fotografe, envie e acompanhe até a solução.</p>
+        <Button large rounded className="mt-3" onClick={aoRegistrar}>
+          <Camera className="mr-2 h-5 w-5" /> Registrar agora
+        </Button>
+      </Block>
 
-        {abertosMeus > 0 && (
-          <button onClick={aoPedidos} className="flex w-full items-center justify-between rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-slate-200/70">
-            <span className="text-[13.5px] font-medium">Você tem {abertosMeus} {abertosMeus === 1 ? "pedido aberto" : "pedidos abertos"}</span>
-            <ChevronRight className="h-4 w-4 text-slate-400" />
-          </button>
-        )}
-
-        {!avaliou && <CartaoAvaliar aoAvaliar={aoAvaliar} />}
-
-        <section className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="text-[14px] font-semibold">Maravilha agora</h2>
-          <p className="text-[11px] text-suave">Portal público (RF018): sem identificar quem relatou.</p>
-          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-            <Numero valor={String(abertas.length)} rotulo="abertas" />
-            <Numero valor={String(resolvidas.length)} rotulo="resolvidas" />
-            <Numero valor={media ? `${media.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} d` : "—"} rotulo="tempo médio" />
-          </div>
-          <div className="mt-3 h-40 overflow-hidden rounded-xl">
-            <Mapa
-              centro={CENTRO}
-              zoom={15}
-              className="h-full w-full"
-              marcadores={abertas.map((o) => ({
-                id: o.id,
-                lat: o.lat,
-                lng: o.lng,
-                cor: o.selo === "verificado" ? "#1f8a4c" : o.selo === "em_analise" ? "#a86207" : "#c53030",
-                tipo: "ponto" as const,
-                rotulo: categoria(o.categoria).nome,
-              }))}
+      {(abertosMeus > 0 || !avaliou) && (
+        <List strong inset dividers>
+          {abertosMeus > 0 && (
+            <ListItem
+              link
+              onClick={aoPedidos}
+              media={
+                <IconeAjuste cor="#ff9500">
+                  <ClipboardList className="h-[18px] w-[18px]" />
+                </IconeAjuste>
+              }
+              title="Meus pedidos abertos"
+              after={String(abertosMeus)}
             />
-          </div>
-        </section>
+          )}
+          {!avaliou && <ItemAvaliar aoAvaliar={aoAvaliar} />}
+        </List>
+      )}
 
-        <section className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="mb-1 text-[14px] font-semibold">Relatos recentes</h2>
-          <ul className="divide-y divide-slate-100">
-            {recentes.map((o) => (
-              <li key={o.id} className="flex items-center gap-3 py-2.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={o.miniatura} alt="" className="h-11 w-12 rounded-lg object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold">{categoria(o.categoria).nome}</p>
-                  <p className="flex items-center gap-1 truncate text-[11.5px] text-suave">
-                    <MapPin className="h-3 w-3 shrink-0" /> {o.rua}, {o.bairro}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <SeloChip selo={o.selo} />
-                  <StatusChip status={o.status} visao="cidadao" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <FaixaMvp />
-      </div>
-    </div>
+      <BlockTitle>Maravilha agora</BlockTitle>
+      <List strong inset>
+        <li className="grid grid-cols-3 divide-x divide-black/10 py-3 text-center">
+          <Numero valor={String(abertas.length)} rotulo="abertas" />
+          <Numero valor={String(resolvidas.length)} rotulo="resolvidas" />
+          <Numero valor={media ? `${media.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} d` : "—"} rotulo="tempo médio" />
+        </li>
+        <li className="h-44 overflow-hidden">
+          <Mapa
+            centro={CENTRO}
+            zoom={15}
+            className="h-full w-full"
+            marcadores={abertas.map((o) => ({
+              id: o.id,
+              lat: o.lat,
+              lng: o.lng,
+              cor: o.selo === "verificado" ? "#248a3d" : o.selo === "em_analise" ? "#b25000" : "#d70015",
+              tipo: "ponto" as const,
+              rotulo: categoria(o.categoria).nome,
+            }))}
+          />
+        </li>
+      </List>
+      <BlockFooter>Portal público (RF018): mostra as ocorrências sem identificar quem relatou.</BlockFooter>
+
+      <BlockTitle>Relatos recentes</BlockTitle>
+      <List strong inset dividers>
+        {recentes.map((o) => (
+          <ListItem
+            key={o.id}
+            media={<Miniatura src={o.miniatura} />}
+            title={categoria(o.categoria).nome}
+            after={<Selo selo={o.selo} />}
+            subtitle={
+              <span className="text-black/50">
+                {o.rua}, {o.bairro}
+              </span>
+            }
+            text={<Estado status={o.status} />}
+          />
+        ))}
+      </List>
+      <Rodape />
+    </Page>
   );
 }
 
 function Numero({ valor, rotulo }: { valor: string; rotulo: string }) {
   return (
-    <div className="rounded-xl bg-fundo py-2">
-      <p className="text-[18px] font-bold text-marca">{valor}</p>
-      <p className="text-[11px] text-suave">{rotulo}</p>
+    <div>
+      <p className="text-[22px] font-semibold tabular-nums">{valor}</p>
+      <p className="text-[12px] text-black/45">{rotulo}</p>
     </div>
   );
 }
@@ -520,71 +530,107 @@ function Perfil({
   aoApagar: () => void;
   aoSair: () => void;
 }) {
-  const linha = "flex w-full items-center gap-3 px-4 py-3.5 text-left text-[14px]";
+  const externo = <ExternalLink className="h-4 w-4 text-black/25" />;
   return (
-    <div className="sem-barra h-full overflow-y-auto bg-fundo">
-      <header className="bg-white px-4 pb-5 pt-5">
-        <h1 className="text-[22px] font-bold">Perfil</h1>
-        <div className="mt-4 flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-marca-clara text-[15px] font-bold text-marca">
-            {persona.nome.split(" ").map((x) => x[0]).join("").slice(0, 2)}
-          </span>
-          <div>
-            <p className="text-[16px] font-semibold">{persona.nome}</p>
-            <p className="text-[12.5px] text-suave">Pessoa fictícia · {NOMES_NIVEL[persona.nivel]}</p>
-          </div>
-        </div>
-      </header>
-      <div className="space-y-3 p-3">
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-          <button onClick={aoAvaliar} className={linha}>
-            <ClipboardList className="h-5 w-5 text-marca" />
-            <span className="flex-1">{avaliou ? "Avaliar de novo" : "Avaliar o app"}</span>
-            {avaliou && <span className="text-[12px] text-ok">enviada ✓</span>}
-          </button>
-          <a href={`${base}/painel/`} target="_blank" rel="noreferrer" className={linha}>
-            <LayoutDashboard className="h-5 w-5 text-marca" />
-            <span className="flex-1">Abrir o painel da prefeitura</span>
-            <ExternalLink className="h-4 w-4 text-slate-400" />
-          </a>
-          <a href={`${base}/requisitos/`} target="_blank" rel="noreferrer" className={linha}>
-            <FileText className="h-5 w-5 text-marca" />
-            <span className="flex-1">Requisitos do MVP</span>
-            <ExternalLink className="h-4 w-4 text-slate-400" />
-          </a>
-          <button onClick={aoAviso} className={linha}>
-            <ShieldAlert className="h-5 w-5 text-marca" />
-            <span className="flex-1">Ler o aviso de novo</span>
-          </button>
-        </div>
+    <Page className="pb-28">
+      <Navbar large title="Perfil" />
+      <List strong inset>
+        <ListItem
+          media={<Iniciais nome={persona.nome} tamanho={56} />}
+          title={<span className="text-[19px] font-semibold">{persona.nome}</span>}
+          subtitle={<span className="text-black/50">Pessoa fictícia · {NOMES_NIVEL[persona.nivel]}</span>}
+        />
+      </List>
 
-        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-          <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5">
-            <input type="checkbox" checked={simFalso} onChange={(e) => aoSimFalso(e.target.checked)} className="mt-1 h-[18px] w-[18px] accent-[#c53030]" />
-            <span>
-              <span className="block text-[14px]">Testar a antifraude</span>
-              <span className="block text-[12px] text-suave">
-                Os próximos relatos fingem uma localização falsa e devem sair com o selo <b className="text-perigo">Bloqueado</b>.
-              </span>
-            </span>
-          </label>
-        </div>
+      <List strong inset dividers>
+        <ListItem
+          link
+          onClick={aoAvaliar}
+          media={
+            <IconeAjuste cor="#1e4fa3">
+              <ClipboardList className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title={avaliou ? "Avaliar de novo" : "Avaliar o app"}
+          after={avaliou ? "enviada" : undefined}
+        />
+        <ListItem
+          link
+          href={`${base}/painel/`}
+          target="_blank"
+          chevronIcon={externo}
+          media={
+            <IconeAjuste cor="#5856d6">
+              <LayoutDashboard className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title="Abrir o painel da prefeitura"
+        />
+        <ListItem
+          link
+          href={`${base}/requisitos/`}
+          target="_blank"
+          chevronIcon={externo}
+          media={
+            <IconeAjuste cor="#8e8e93">
+              <FileText className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title="Requisitos do MVP"
+        />
+        <ListItem
+          link
+          onClick={aoAviso}
+          media={
+            <IconeAjuste cor="#34c759">
+              <ShieldAlert className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title="Ler o aviso de novo"
+        />
+      </List>
 
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-          <button onClick={aoSair} className={linha}>
-            <LogOut className="h-5 w-5 text-suave" />
-            <span className="flex-1">Trocar de pessoa fictícia</span>
-          </button>
-          <button onClick={aoApagar} className={`${linha} text-perigo`}>
-            <Trash2 className="h-5 w-5" />
-            <span className="flex-1">Apagar meus dados de teste</span>
-          </button>
-        </div>
-        <p className="px-2 text-center text-[11px] text-suave">
-          Dados: {modo === "nuvem" ? "compartilhados entre os testadores" : "guardados só neste navegador"} · versão MVP 1.0
-        </p>
-        <FaixaMvp />
-      </div>
-    </div>
+      <List strong inset>
+        <ListItem
+          label
+          media={
+            <IconeAjuste cor="#ff3b30">
+              <ShieldX className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title="Testar a antifraude"
+          after={<Toggle component="div" checked={simFalso} onChange={() => aoSimFalso(!simFalso)} />}
+        />
+      </List>
+      <BlockFooter>Com esta opção ligada, os próximos relatos fingem uma localização falsa e devem sair com o selo Bloqueado.</BlockFooter>
+
+      <List strong inset dividers>
+        <ListItem
+          link
+          onClick={aoSair}
+          media={
+            <IconeAjuste cor="#8e8e93">
+              <LogOut className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title="Trocar de pessoa fictícia"
+        />
+        <ListItem
+          link
+          onClick={aoApagar}
+          chevron={false}
+          media={
+            <IconeAjuste cor="#ff3b30">
+              <Trash2 className="h-[18px] w-[18px]" />
+            </IconeAjuste>
+          }
+          title={<span className="text-[#d70015]">Apagar meus dados de teste</span>}
+        />
+      </List>
+      <BlockFooter>
+        Dados: {modo === "nuvem" ? "compartilhados entre os testadores" : "guardados só neste navegador"} · versão MVP 1.1
+      </BlockFooter>
+      <Rodape />
+    </Page>
   );
 }

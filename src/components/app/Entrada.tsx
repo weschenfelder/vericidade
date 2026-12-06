@@ -1,43 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ChevronRight, Lock, LogIn, Smartphone, X } from "lucide-react";
-import { ListaAviso } from "@/components/TextoAviso";
-import { FaixaMvp, Logo } from "@/components/ui";
+import { Block, BlockFooter, Button, Checkbox, Link, List, ListItem, Navbar, Page, Sheet } from "konsta/react";
+import { Lock, LogIn, Smartphone } from "lucide-react";
+import { ITENS_AVISO } from "@/components/TextoAviso";
+import { Logo } from "@/components/ui";
 import { NOMES_NIVEL, PERSONAS_GOVBR } from "@/lib/dados";
 import type { Persona } from "@/lib/tipos";
+import { Iniciais, Rodape } from "./kit";
 
 export function TelaAviso({ aoAceitar }: { aoAceitar: () => void }) {
   const [li, setLi] = useState(false);
   return (
-    <div className="flex h-full flex-col bg-white">
-      <div className="sem-barra flex-1 overflow-y-auto px-5 pb-4 pt-6">
-        <Logo />
-        <h1 className="mt-5 text-[22px] font-bold leading-tight">Antes de começar</h1>
-        <p className="mt-1 text-[13px] text-suave">Leia com atenção. Leva menos de um minuto.</p>
-        <div className="mt-5">
-          <ListaAviso />
-        </div>
+    <Page className="flex flex-col">
+      <Navbar large title="Antes de começar" subtitle="Leia com atenção. Leva menos de um minuto." />
+      <div className="flex-1">
+        <List strong inset dividers>
+          {ITENS_AVISO.map(({ Icone, titulo, texto }) => (
+            <ListItem
+              key={titulo}
+              media={<Icone className="h-[22px] w-[22px] text-primary" strokeWidth={1.8} />}
+              title={
+                <span className="block whitespace-normal py-0.5">
+                  <span className="block font-semibold">{titulo}</span>
+                  <span className="mt-0.5 block text-[14px] leading-snug text-black/60">{texto}</span>
+                </span>
+              }
+            />
+          ))}
+        </List>
       </div>
-      <div className="border-t border-slate-200 bg-white px-5 pb-4 pt-3">
-        <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug">
-          <input
-            type="checkbox"
-            checked={li}
-            onChange={(e) => setLi(e.target.checked)}
-            className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#1e4fa3]"
+      <div className="sticky bottom-0 z-10 border-t border-black/10 bg-[#f2f2f7]/95 pb-4 backdrop-blur">
+        <List inset strong className="!my-3">
+          <ListItem
+            label
+            media={<Checkbox component="div" checked={li} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLi(e.target.checked)} />}
+            title={<span className="text-[14px] leading-snug">Li e entendi. Sei que é um teste acadêmico com dados fictícios e que nada registrado aqui será atendido.</span>}
           />
-          <span>Li e entendi. Sei que é um teste acadêmico com dados fictícios e que nada registrado aqui será atendido.</span>
-        </label>
-        <button
-          disabled={!li}
-          onClick={aoAceitar}
-          className="mt-3 w-full rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300"
-        >
-          Concordo e quero testar
-        </button>
+        </List>
+        <Block className="!my-0">
+          <Button large rounded disabled={!li} onClick={aoAceitar}>
+            Concordo e quero testar
+          </Button>
+        </Block>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -73,108 +80,77 @@ export function TelaEntrada({ aoEntrar }: { aoEntrar: (p: Persona) => void }) {
   const [visitante] = useState(() => `Visitante ${1000 + Math.floor(Math.random() * 9000)}`);
 
   return (
-    <div className="relative flex h-full flex-col bg-white px-5 pb-4 pt-8">
-      <div className="text-center">
+    <Page className="flex flex-col !bg-white">
+      <div className="px-6 pt-12 text-center">
         <Logo tamanho="lg" />
-        <p className="mt-1 text-[12px] text-suave">Zeladoria urbana · Maravilha – SC</p>
+        <p className="mt-1 text-[13px] text-black/50">Zeladoria urbana · Maravilha – SC</p>
       </div>
-      <div className="mt-6">
+      <div className="px-6 pt-8">
         <Ilustracao />
       </div>
-      <h1 className="mt-6 text-center text-[19px] font-bold leading-snug">
-        Viu um problema na rua?
-        <br />
-        Registre com foto e acompanhe até a solução.
-      </h1>
-      <div className="mt-6 space-y-3">
-        <button
-          onClick={() => setFolha("govbr")}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white"
-        >
-          <LogIn className="h-[18px] w-[18px]" /> Entrar com gov.br <span className="font-normal opacity-80">(simulado)</span>
-        </button>
-        <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-suave">
-          <CheckCircle2 className="h-3.5 w-3.5 text-ok" /> Contas prata e ouro recebem o selo <b className="text-ok">Verificado</b>.
-        </p>
-        <button
-          onClick={() => setFolha("cpf")}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-marca/40 py-3 text-[14px] font-semibold text-marca"
-        >
-          <Smartphone className="h-4 w-4" /> Não tenho gov.br — CPF e celular <span className="font-normal opacity-80">(fictícios)</span>
-        </button>
-      </div>
-      <div className="mt-auto">
-        <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-[11.5px] leading-snug text-suave">
+      <h1 className="px-8 pt-7 text-center text-[22px] font-bold leading-tight tracking-tight">Viu um problema na rua? Registre com foto e acompanhe até a solução.</h1>
+      <Block className="!mt-8 space-y-3">
+        <Button large rounded onClick={() => setFolha("govbr")}>
+          <LogIn className="mr-2 h-5 w-5" /> Entrar com gov.br <span className="ml-1 font-normal opacity-75">(simulado)</span>
+        </Button>
+        <Button large rounded tonal onClick={() => setFolha("cpf")}>
+          <Smartphone className="mr-2 h-5 w-5" /> Não tenho gov.br — CPF e celular
+        </Button>
+        <p className="text-center text-[12.5px] text-black/50">Contas gov.br prata e ouro recebem o selo Verificado.</p>
+      </Block>
+      <div className="mt-auto px-6">
+        <p className="flex items-start gap-2 text-[12px] leading-snug text-black/50">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           Nenhum dado pessoal é pedido nesta versão de teste. Na versão real, o nome do autor nunca aparece publicamente (LGPD).
-        </div>
-        <FaixaMvp className="mt-3" />
+        </p>
       </div>
+      <Rodape />
 
-      {folha && (
-        <div className="absolute inset-0 z-20 flex items-end bg-black/40" onClick={() => setFolha(null)}>
-          <div className="subir w-full rounded-t-3xl bg-white px-5 pb-6 pt-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[17px] font-bold">{folha === "govbr" ? "Login gov.br simulado" : "Cadastro simulado"}</h2>
-              <button onClick={() => setFolha(null)} aria-label="Fechar" className="rounded-full p-1.5 text-suave hover:bg-slate-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {folha === "govbr" ? (
-              <>
-                <p className="text-[12.5px] leading-snug text-suave">
-                  Escolha uma pessoa fictícia. O nível da conta muda o selo do relato: prata e ouro saem <b>Verificado</b>, bronze vai
-                  para <b>Em análise</b>.
-                </p>
-                <div className="mt-4 space-y-2">
-                  {PERSONAS_GOVBR.map((p) => (
-                    <button
-                      key={p.nome}
-                      onClick={() => aoEntrar(p)}
-                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-marca/50 hover:bg-marca-clara/40"
-                    >
-                      <span className="grid h-9 w-9 place-items-center rounded-full bg-marca-clara text-[13px] font-bold text-marca">
-                        {p.nome.split(" ").map((x) => x[0]).join("").slice(0, 2)}
-                      </span>
-                      <span className="flex-1">
-                        <span className="block text-[14px] font-semibold">{p.nome}</span>
-                        <span className="block text-[12px] text-suave">Pessoa fictícia · {NOMES_NIVEL[p.nivel]}</span>
-                      </span>
-                      <NivelSelo nivel={p.nivel} />
-                      <ChevronRight className="h-4 w-4 text-slate-400" />
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="text-[12.5px] leading-snug text-suave">
-                  Na versão real, quem não tem gov.br informa CPF, e-mail e celular, confirmado por SMS (RF002). Aqui tudo já vem
-                  preenchido com dados fictícios. Sem gov.br, o relato vai para <b>Em análise</b>.
-                </p>
-                <dl className="mt-4 space-y-2 rounded-xl bg-slate-50 p-3 text-[13px]">
-                  <div className="flex justify-between"><dt className="text-suave">Nome</dt><dd className="font-medium">{visitante}</dd></div>
-                  <div className="flex justify-between"><dt className="text-suave">CPF</dt><dd className="font-medium">{cpf} (fictício)</dd></div>
-                  <div className="flex justify-between"><dt className="text-suave">Celular</dt><dd className="font-medium">(49) 9****-**** (fictício)</dd></div>
-                  <div className="flex justify-between"><dt className="text-suave">Código SMS</dt><dd className="font-medium">123456 (teste)</dd></div>
-                </dl>
-                <button
-                  onClick={() => aoEntrar({ nome: visitante, nivel: "cpf" })}
-                  className="mt-4 w-full rounded-xl bg-marca py-3.5 text-[15px] font-semibold text-white"
-                >
-                  Entrar como {visitante}
-                </button>
-              </>
-            )}
-          </div>
+      <Sheet className="w-full max-w-[480px] rounded-t-2xl pb-safe sm:left-1/2 sm:-translate-x-1/2" opened={folha !== null} onBackdropClick={() => setFolha(null)}>
+        <div className="flex items-center justify-between px-4 pb-1 pt-4">
+          <h2 className="text-[17px] font-semibold">{folha === "cpf" ? "Cadastro simulado" : "Login gov.br simulado"}</h2>
+          <Link onClick={() => setFolha(null)}>Fechar</Link>
         </div>
-      )}
-    </div>
+        {folha === "cpf" ? (
+          <>
+            <BlockFooter className="!mt-1">
+              Na versão real, quem não tem gov.br informa CPF, e-mail e celular, confirmado por SMS (RF002). Aqui tudo vem preenchido com dados fictícios. Sem
+              gov.br, o relato vai para Em análise.
+            </BlockFooter>
+            <List strong inset dividers>
+              <ListItem title="Nome" after={visitante} />
+              <ListItem title="CPF" after={`${cpf} (fictício)`} />
+              <ListItem title="Celular" after="(49) 9****-**** (fictício)" />
+              <ListItem title="Código SMS" after="123456 (teste)" />
+            </List>
+            <Block className="!mb-6">
+              <Button large rounded onClick={() => aoEntrar({ nome: visitante, nivel: "cpf" })}>
+                Entrar como {visitante}
+              </Button>
+            </Block>
+          </>
+        ) : (
+          <>
+            <BlockFooter className="!mt-1">
+              Escolha uma pessoa fictícia. O nível da conta muda o selo do relato: prata e ouro saem Verificado; bronze vai para Em análise.
+            </BlockFooter>
+            <List strong inset dividers className="!mb-8">
+              {PERSONAS_GOVBR.map((p) => (
+                <ListItem
+                  key={p.nome}
+                  link
+                  onClick={() => aoEntrar(p)}
+                  media={<Iniciais nome={p.nome} tamanho={38} />}
+                  title={p.nome}
+                  subtitle={<span className="text-black/50">Pessoa fictícia · {NOMES_NIVEL[p.nivel]}</span>}
+                  after={<span className="capitalize">{p.nivel}</span>}
+                />
+              ))}
+            </List>
+          </>
+        )}
+      </Sheet>
+    </Page>
   );
 }
 
-function NivelSelo({ nivel }: { nivel: Persona["nivel"] }) {
-  const cls =
-    nivel === "ouro" ? "bg-amber-100 text-amber-800" : nivel === "prata" ? "bg-slate-200 text-slate-700" : "bg-orange-100 text-orange-800";
-  return <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold capitalize ${cls}`}>{nivel}</span>;
-}

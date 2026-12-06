@@ -1,4 +1,10 @@
 @import "tailwindcss";
+/* Konsta UI: componentes com visual nativo (iOS) para o app do cidadão. */
+@import "konsta/react/theme.css";
+
+@theme {
+  --color-brand-primary: #1e4fa3;
+}
 
 @theme inline {
   --font-sans: var(--font-inter), system-ui, sans-serif;

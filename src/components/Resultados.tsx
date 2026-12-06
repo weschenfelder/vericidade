@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ActionIcon, Badge, Box, Container, Grid, Group, Paper, Progress, ScrollArea, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
 import { RefreshCw } from "lucide-react";
 import { COMO_COMUNICA, PERFIS, PERGUNTAS_SUS } from "@/components/app/Avaliacao";
-import { Logo, SeloChip } from "@/components/ui";
+import { Bloco, SeloBadge, Topo } from "@/components/desktop/comum";
 import { repositorio } from "@/lib/repositorio";
 import type { Avaliacao, Ocorrencia, Selo } from "@/lib/tipos";
 
@@ -22,33 +23,42 @@ function faixaSus(n: number) {
 }
 
 const fmt = (n: number, c = 1) => n.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+const NUM = { fontVariantNumeric: "tabular-nums" } as const;
 
 function Barras({ itens, max, sufixo = "" }: { itens: { rotulo: string; valor: number; texto?: string }[]; max: number; sufixo?: string }) {
   return (
-    <ul className="space-y-2">
+    <Stack gap="sm">
       {itens.map((i) => (
-        <li key={i.rotulo} title={`${i.rotulo}: ${i.texto ?? i.valor}${sufixo}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5">
-          <span className="text-[12.5px] leading-snug">{i.rotulo}</span>
-          <span className="text-right text-[12.5px] font-semibold tabular-nums text-tinta">
-            {i.texto ?? i.valor}
-            {sufixo}
-          </span>
-          <span className="col-span-2 h-2 rounded-full bg-slate-100">
-            <span className="block h-2 rounded-full bg-marca" style={{ width: `${max ? Math.max(2, (i.valor / max) * 100) : 0}%` }} />
-          </span>
-        </li>
+        <Box key={i.rotulo} title={`${i.rotulo}: ${i.texto ?? i.valor}${sufixo}`}>
+          <Group justify="space-between" align="flex-end" gap="md" wrap="nowrap" mb={5}>
+            <Text size="sm" lh={1.35}>
+              {i.rotulo}
+            </Text>
+            <Text size="sm" fw={600} style={NUM}>
+              {i.texto ?? i.valor}
+              {sufixo}
+            </Text>
+          </Group>
+          <Progress value={max ? Math.max(2, (i.valor / max) * 100) : 0} size="sm" aria-hidden />
+        </Box>
       ))}
-    </ul>
+    </Stack>
   );
 }
 
 function Indicador({ titulo, valor, detalhe }: { titulo: string; valor: string; detalhe: string }) {
   return (
-    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-      <p className="text-[12px] text-suave">{titulo}</p>
-      <p className="mt-1 text-[28px] font-bold leading-none text-tinta">{valor}</p>
-      <p className="mt-1.5 text-[12px] text-suave">{detalhe}</p>
-    </div>
+    <Paper withBorder p="md">
+      <Text size="xs" c="dimmed" fw={500}>
+        {titulo}
+      </Text>
+      <Text fz={30} fw={700} lh={1.2} mt={4} style={NUM}>
+        {valor}
+      </Text>
+      <Text size="xs" c="dimmed" mt={4}>
+        {detalhe}
+      </Text>
+    </Paper>
   );
 }
 
@@ -91,123 +101,149 @@ export default function Resultados() {
   const comentarios = av.filter((a) => a.comentario).slice(0, 30);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <Logo />
-        <span className="ml-auto flex items-center gap-2 text-[12px] text-suave">
-          {repo.modo === "nuvem" ? "Dados de todos os testadores" : "Modo local: só este navegador"} · atualizado{" "}
-          {quando ? new Date(quando).toLocaleTimeString("pt-BR") : "…"}
-          <button onClick={carregar} aria-label="Atualizar" className="rounded-lg border border-slate-200 bg-white p-1.5">
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-        </span>
-      </div>
-      <h1 className="mt-5 text-[26px] font-bold">Resultados da avaliação do MVP</h1>
-      <p className="mt-1 max-w-3xl text-[14px] text-suave">
-        Usabilidade pelo questionário SUS (System Usability Scale), tempo de registro medido pelo próprio app (RNF008) e o funcionamento das
-        verificações nos relatos feitos pelos testadores. Os dados de demonstração não entram nestas contas.
-      </p>
+    <>
+      <Topo ativo="resultados" />
+      <Container size="lg" py="xl">
+        <Group justify="space-between" align="flex-end" gap="md">
+          <Box maw={760}>
+            <Title order={1}>Resultados da avaliação do MVP</Title>
+            <Text c="dimmed" mt={6}>
+              Usabilidade pelo questionário SUS (System Usability Scale), tempo de registro medido pelo próprio app (RNF008) e o funcionamento das verificações
+              nos relatos feitos pelos testadores. Os dados de demonstração não entram nestas contas.
+            </Text>
+          </Box>
+          <Group gap="xs" wrap="nowrap">
+            <Badge variant="light" color={repo.modo === "nuvem" ? "vericidade" : "gray"} radius="sm" fz="xs">
+              {repo.modo === "nuvem" ? "Dados de todos os testadores" : "Modo local: só este navegador"}
+            </Badge>
+            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+              atualizado {quando ? new Date(quando).toLocaleTimeString("pt-BR") : "…"}
+            </Text>
+            <Tooltip label="Atualizar agora" withArrow>
+              <ActionIcon variant="default" onClick={carregar} aria-label="Atualizar">
+                <RefreshCw size={15} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+        </Group>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador titulo="Nota SUS média" valor={av.length ? fmt(media) : "—"} detalhe={av.length ? `${faixaSus(media)} · referência 68` : "aguardando respostas"} />
-        <Indicador titulo="Avaliações respondidas" valor={String(av.length)} detalhe={`${av.filter((a) => a.dispositivo === "celular").length} pelo celular`} />
-        <Indicador titulo="Tempo mediano de registro" valor={tempos.length ? `${fmt(mediana(tempos), 0)} s` : "—"} detalhe="meta: menos de 60 s (RNF008)" />
-        <Indicador
-          titulo="Registros em até 60 s"
-          valor={tempos.length ? `${fmt((ate60 / tempos.length) * 100, 0)}%` : "—"}
-          detalhe={`${ate60} de ${tempos.length} ${tempos.length === 1 ? "relato" : "relatos"} de teste`}
-        />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="text-[15px] font-bold">Média por pergunta do SUS</h2>
-          <p className="mb-3 text-[12px] text-suave">
-            O número é a média da resposta (1 a 5). Nas perguntas pares a frase é negativa, então menor é melhor. A barra mostra quanto a pergunta
-            soma na nota (0 a 4): barra cheia é sempre bom.
-          </p>
-          <Barras
-            itens={porItem.map((p, i) => ({
-              rotulo: p.rotulo,
-              valor: av.length ? (i % 2 === 0 ? p.valor - 1 : 5 - p.valor) : 0,
-              texto: av.length ? fmt(p.valor) : "—",
-            }))}
-            max={4}
+        <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="sm" mt="lg">
+          <Indicador titulo="Nota SUS média" valor={av.length ? fmt(media) : "—"} detalhe={av.length ? `${faixaSus(media)} · referência 68` : "aguardando respostas"} />
+          <Indicador titulo="Avaliações respondidas" valor={String(av.length)} detalhe={`${av.filter((a) => a.dispositivo === "celular").length} pelo celular`} />
+          <Indicador titulo="Tempo mediano de registro" valor={tempos.length ? `${fmt(mediana(tempos), 0)} s` : "—"} detalhe="meta: menos de 60 s (RNF008)" />
+          <Indicador
+            titulo="Registros em até 60 s"
+            valor={tempos.length ? `${fmt((ate60 / tempos.length) * 100, 0)}%` : "—"}
+            detalhe={`${ate60} de ${tempos.length} ${tempos.length === 1 ? "relato" : "relatos"} de teste`}
           />
-        </section>
-        <div className="space-y-4">
-          <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <h2 className="text-[15px] font-bold">Quem respondeu</h2>
-            <div className="mt-3">
-              <Barras itens={contar(PERFIS, "perfil")} max={Math.max(1, av.length)} />
-            </div>
-          </section>
-          <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <h2 className="text-[15px] font-bold">Como avisam a prefeitura hoje</h2>
-            <div className="mt-3">
-              <Barras itens={contar(COMO_COMUNICA, "comoComunica")} max={Math.max(1, av.length)} />
-            </div>
-          </section>
-        </div>
-      </div>
+        </SimpleGrid>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="text-[15px] font-bold">Relatos de teste por selo</h2>
-          <p className="text-[12px] text-suave">
-            {testes.length} {testes.length === 1 ? "relato feito" : "relatos feitos"} pelos testadores · {apoios} {apoios === 1 ? "apoio" : "apoios"}
-          </p>
-          <ul className="mt-3 space-y-2">
-            {selos.map(({ s, n }) => (
-              <li key={s} className="flex items-center justify-between">
-                <SeloChip selo={s} />
-                <span className="text-[14px] font-semibold tabular-nums">
-                  {n} <span className="text-[12px] font-normal text-suave">({testes.length ? fmt((n / testes.length) * 100, 0) : 0}%)</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="text-[15px] font-bold">Verificações que mais falharam</h2>
-          <div className="mt-3">
+        <Grid gap="md" mt="md">
+          <Grid.Col span={{ base: 12, lg: 7 }}>
+            <Bloco titulo="Média por pergunta do SUS" h="100%">
+              <Text size="xs" c="dimmed" mb="md">
+                O número é a média da resposta (1 a 5). Nas perguntas pares a frase é negativa, então menor é melhor. A barra mostra quanto a pergunta soma na nota
+                (0 a 4): barra cheia é sempre bom.
+              </Text>
+              <Barras
+                itens={porItem.map((p, i) => ({
+                  rotulo: p.rotulo,
+                  valor: av.length ? (i % 2 === 0 ? p.valor - 1 : 5 - p.valor) : 0,
+                  texto: av.length ? fmt(p.valor) : "—",
+                }))}
+                max={4}
+              />
+            </Bloco>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, lg: 5 }}>
+            <Stack gap="md">
+              <Bloco titulo="Quem respondeu">
+                <Barras itens={contar(PERFIS, "perfil")} max={Math.max(1, av.length)} />
+              </Bloco>
+              <Bloco titulo="Como avisam a prefeitura hoje">
+                <Barras itens={contar(COMO_COMUNICA, "comoComunica")} max={Math.max(1, av.length)} />
+              </Bloco>
+            </Stack>
+          </Grid.Col>
+        </Grid>
+
+        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md" mt="md">
+          <Bloco titulo="Relatos de teste por selo">
+            <Text size="xs" c="dimmed" mb="sm">
+              {testes.length} {testes.length === 1 ? "relato feito" : "relatos feitos"} pelos testadores · {apoios} {apoios === 1 ? "apoio" : "apoios"}
+            </Text>
+            <Stack gap="xs">
+              {selos.map(({ s, n }) => (
+                <Group key={s} justify="space-between">
+                  <SeloBadge selo={s} />
+                  <Text size="sm" fw={600} style={NUM}>
+                    {n}{" "}
+                    <Text span size="xs" c="dimmed" fw={400}>
+                      ({testes.length ? fmt((n / testes.length) * 100, 0) : 0}%)
+                    </Text>
+                  </Text>
+                </Group>
+              ))}
+            </Stack>
+          </Bloco>
+          <Bloco titulo="Verificações que mais falharam">
             {Object.keys(motivos).length ? (
               <Barras itens={Object.entries(motivos).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ rotulo: k, valor: v }))} max={Math.max(...Object.values(motivos))} />
             ) : (
-              <p className="text-[12.5px] text-suave">Nenhuma falha registrada ainda.</p>
+              <Text size="sm" c="dimmed">
+                Nenhuma falha registrada ainda.
+              </Text>
             )}
-          </div>
-        </section>
-        <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-          <h2 className="text-[15px] font-bold">Notas individuais</h2>
-          <p className="text-[12px] text-suave">Uma linha por avaliação, da mais recente.</p>
-          <ul className="mt-3 max-h-56 space-y-1 overflow-y-auto pr-1 text-[12.5px]">
-            {av.length === 0 && <li className="text-suave">Nenhuma avaliação ainda.</li>}
-            {av.map((a) => (
-              <li key={a.id} className="flex justify-between border-b border-slate-100 py-1">
-                <span className="text-suave">{new Date(a.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {a.perfil}</span>
-                <span className="font-semibold tabular-nums">{fmt(a.nota)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+          </Bloco>
+          <Bloco titulo="Notas individuais" semEspaco extra={<Text size="xs" c="dimmed">da mais recente</Text>}>
+            {av.length === 0 ? (
+              <Text size="sm" c="dimmed" p="md">
+                Nenhuma avaliação ainda.
+              </Text>
+            ) : (
+              <ScrollArea h={224}>
+                <Table striped verticalSpacing={6} horizontalSpacing="md" fz="sm">
+                  <Table.Tbody>
+                    {av.map((a) => (
+                      <Table.Tr key={a.id}>
+                        <Table.Td c="dimmed">
+                          {new Date(a.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {a.perfil}
+                        </Table.Td>
+                        <Table.Td ta="right" fw={600} style={NUM}>
+                          {fmt(a.nota)}
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </ScrollArea>
+            )}
+          </Bloco>
+        </SimpleGrid>
 
-      <section className="mt-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-        <h2 className="text-[15px] font-bold">Comentários</h2>
-        {comentarios.length === 0 ? (
-          <p className="mt-2 text-[12.5px] text-suave">Nenhum comentário ainda.</p>
-        ) : (
-          <ul className="mt-3 grid gap-2 md:grid-cols-2">
-            {comentarios.map((a) => (
-              <li key={a.id} className="rounded-lg bg-fundo px-3 py-2 text-[13px]">
-                “{a.comentario}”<span className="mt-1 block text-[11px] text-suave">{a.perfil} · SUS {fmt(a.nota)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <p className="mt-8 text-[11.5px] text-suave">MVP acadêmico · respostas anônimas · dados fictícios.</p>
-    </div>
+        <Bloco titulo="Comentários" mt="md">
+          {comentarios.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              Nenhum comentário ainda.
+            </Text>
+          ) : (
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="sm">
+              {comentarios.map((a) => (
+                <Paper key={a.id} bg="gray.0" p="sm">
+                  <Text size="sm">“{a.comentario}”</Text>
+                  <Text size="xs" c="dimmed" mt={4}>
+                    {a.perfil} · SUS {fmt(a.nota)}
+                  </Text>
+                </Paper>
+              ))}
+            </SimpleGrid>
+          )}
+        </Bloco>
+
+        <Text size="xs" c="dimmed" mt="xl">
+          MVP acadêmico · respostas anônimas · dados fictícios · sem vínculo com a Prefeitura de Maravilha.
+        </Text>
+      </Container>
+    </>
   );
 }

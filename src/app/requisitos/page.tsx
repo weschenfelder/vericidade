@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/ui";
+import { Requisitos, type Requisito } from "@/components/desktop/Requisitos";
 
 export const metadata: Metadata = { title: "Vericidade — requisitos do MVP" };
 
-type Situacao = "Implementado" | "Parcial" | "Simulado" | "Fora do MVP" | "Alterado";
-
-const RF: [string, string, Situacao, string][] = [
+const RF: Requisito[] = [
   ["RF001", "Entrar com a conta gov.br e registrar o nível (bronze, prata ou ouro).", "Simulado", "Escolha de pessoa fictícia com nível. O nível muda o selo do relato. A integração real depende do município."],
   ["RF002", "Cadastro com CPF, e-mail e celular confirmado por SMS para quem não tem gov.br.", "Simulado", "Dados fictícios já preenchidos e código de teste. Nenhum dado pessoal é digitado."],
   ["RF003", "Foto tirada pela câmera do app, sem acesso à galeria.", "Implementado", "Câmera ao vivo do navegador, sem botão de galeria. Para quem testa sem câmera, há fotos de exemplo fictícias."],
@@ -26,7 +24,7 @@ const RF: [string, string, Situacao, string][] = [
   ["RF018", "Portal público com ocorrências e tempo médio de resolução, sem identificar o autor.", "Parcial", "Resumo público na tela inicial do app (abertas, resolvidas, tempo médio e mapa). Falta a página por bairro."],
 ];
 
-const RNF: [string, string, Situacao, string][] = [
+const RNF: Requisito[] = [
   ["RNF001", "Verificar integridade do aparelho e do app (Play Integrity / App Attest).", "Fora do MVP", "Não existe na web. O MVP faz uma verificação simplificada (contexto seguro e navegador não automatizado)."],
   ["RNF002", "Assinar a foto no aparelho e registrar o hash SHA-256.", "Parcial", "O hash SHA-256 é calculado no aparelho e detecta foto repetida. A assinatura com chave do aparelho fica para o app nativo."],
   ["RNF003", "Recusar localização simulada, exigir precisão de até 25 m e aceitar só pontos do município.", "Parcial", "Precisão real comparada com 25 m; localização falsa testável pelo Perfil; município por área aproximada."],
@@ -40,74 +38,6 @@ const RNF: [string, string, Situacao, string][] = [
   ["RNF011", "Flutter (app), Next.js (painel), FastAPI (API) e PostgreSQL com PostGIS.", "Alterado", "MVP em Next.js para app e painel (PWA) e PostgreSQL no Supabase. Flutter e FastAPI ficam para a versão nativa."],
 ];
 
-const COR: Record<Situacao, string> = {
-  Implementado: "bg-ok-claro text-ok",
-  Parcial: "bg-marca-clara text-marca",
-  Simulado: "bg-alerta-claro text-alerta",
-  "Fora do MVP": "bg-slate-200 text-slate-700",
-  Alterado: "bg-purple-100 text-purple-800",
-};
-
-const PLURAL: Record<Situacao, string> = {
-  Implementado: "implementados",
-  Parcial: "parciais",
-  Simulado: "simulados",
-  "Fora do MVP": "fora do MVP",
-  Alterado: "alterados",
-};
-
-function Tabela({ titulo, linhas }: { titulo: string; linhas: [string, string, Situacao, string][] }) {
-  const cont = linhas.reduce<Record<string, number>>((a, l) => ((a[l[2]] = (a[l[2]] ?? 0) + 1), a), {});
-  return (
-    <section className="mt-8">
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="text-[18px] font-bold">{titulo}</h2>
-        <p className="text-[12.5px] text-suave">
-          {Object.entries(cont)
-            .map(([k, v]) => `${v} ${v === 1 ? k.toLowerCase().replace("mvp", "MVP") : PLURAL[k as Situacao]}`)
-            .join(" · ")}
-        </p>
-      </div>
-      <div className="mt-3 overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-        <table className="w-full min-w-[760px] text-left text-[13px]">
-          <thead className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-suave">
-            <tr>
-              <th className="px-3 py-2.5">Código</th>
-              <th className="px-3 py-2.5">Requisito (Etapa 1)</th>
-              <th className="px-3 py-2.5">No MVP</th>
-              <th className="px-3 py-2.5">Como foi atendido</th>
-            </tr>
-          </thead>
-          <tbody>
-            {linhas.map(([c, t, s, n]) => (
-              <tr key={c} className="border-b border-slate-100 align-top">
-                <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-marca">{c}</td>
-                <td className="px-3 py-2.5">{t}</td>
-                <td className="px-3 py-2.5">
-                  <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${COR[s]}`}>{s}</span>
-                </td>
-                <td className="px-3 py-2.5 text-suave">{n}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 export default function Pagina() {
-  return (
-    <div className="mx-auto max-w-5xl px-5 py-8">
-      <Logo />
-      <h1 className="mt-5 text-[26px] font-bold">Requisitos e situação no MVP</h1>
-      <p className="mt-1 max-w-3xl text-[14px] text-suave">
-        Os 18 requisitos funcionais e 11 não funcionais definidos na Etapa 1, com o que o protótipo funcional entrega. “Simulado” quer dizer que
-        a tela e o fluxo existem, mas a parte externa (gov.br, biometria, equipe de campo) é imitada com dados fictícios.
-      </p>
-      <Tabela titulo="Requisitos funcionais" linhas={RF} />
-      <Tabela titulo="Requisitos não funcionais" linhas={RNF} />
-      <p className="mt-8 text-[11.5px] text-suave">MVP acadêmico · dados fictícios · sem vínculo com a Prefeitura de Maravilha nem com o gov.br.</p>
-    </div>
-  );
+  return <Requisitos rf={RF} rnf={RNF} />;
 }
