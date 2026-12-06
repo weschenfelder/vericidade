@@ -37,6 +37,7 @@ import { CENTRO, deslocar } from "@/lib/geo";
 import { repositorio } from "@/lib/repositorio";
 import { diasAte, fmtData, fmtDataHora, fmtDiaMes, fmtNum, prioridade } from "@/lib/verificacao";
 import type { Categoria, Ocorrencia, Selo } from "@/lib/tipos";
+import { useFotos } from "@/lib/useFotos";
 
 const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-slate-200" /> });
 
@@ -424,8 +425,10 @@ function Detalhe({
 }) {
   const p = prioridade(o);
   const aprovadas = o.verificacoes.filter((v) => v.ok).length;
+  const fotos = useFotos(o);
   const apoiosPontos = o.apoios.map((a, i) => {
-    const ang = (i * 2.4) % (Math.PI * 2);
+    // Começa a leste (não ao norte) para o primeiro apoio não ficar escondido sob o pino.
+    const ang = (Math.PI / 2 + i * 2.4) % (Math.PI * 2);
     const [lat, lng] = deslocar(o.lat, o.lng, Math.cos(ang) * a.distancia, Math.sin(ang) * a.distancia);
     return { id: `a${i}`, lat, lng, cor: "#3b82f6", tipo: "ponto" as const, rotulo: `Apoio a ${a.distancia} m` };
   });
@@ -456,17 +459,21 @@ function Detalhe({
         <div className="mt-4 grid gap-4 xl:grid-cols-[1.25fr_1fr]">
           <div className="space-y-4">
             <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-              <div className={`grid ${o.fotoDepois ? "grid-cols-2" : "grid-cols-1"}`}>
+              <div className={`grid ${fotos.temDepois ? "grid-cols-2" : "grid-cols-1"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={o.foto ?? o.miniatura} alt="Foto do relato" className="aspect-[4/3] w-full object-cover" />
-                {o.fotoDepois && (
+                <img src={fotos.foto} alt="Foto do relato" className="aspect-[4/3] w-full object-cover" />
+                {fotos.temDepois && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={o.fotoDepois} alt="Foto do depois" className="aspect-[4/3] w-full object-cover" />
+                  fotos.fotoDepois ? (
+                    <img src={fotos.fotoDepois} alt="Foto do depois" className="aspect-[4/3] w-full object-cover" />
+                  ) : (
+                    <div className="aspect-[4/3] w-full animate-pulse bg-slate-200" aria-label="Carregando foto" />
+                  )
                 )}
               </div>
               <div className="flex justify-between px-3 py-2 text-[11.5px] text-suave">
                 <span className="flex items-center gap-1"><Camera className="h-3.5 w-3.5" /> {fmtDataHora(o.fotoEm)} {o.precisao != null && `· ±${Math.round(o.precisao)} m`}</span>
-                <span>{o.fotoDepois ? "Antes · Depois" : o.exemplo ? "Foto de exemplo (fictícia)" : o.canal === "app" ? "Foto original, sem edição" : "Registro sem foto"}</span>
+                <span>{fotos.temDepois ? "Antes · Depois" : o.exemplo ? "Foto de exemplo (fictícia)" : o.canal === "app" ? "Foto original, sem edição" : "Registro sem foto"}</span>
               </div>
             </div>
             <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">

@@ -6,6 +6,7 @@ import { SeloChip, StatusChip } from "@/components/ui";
 import { categoria } from "@/lib/dados";
 import { diasAte, fmtData, fmtDataHora, fmtDiaMes } from "@/lib/verificacao";
 import type { Ocorrencia, Status } from "@/lib/tipos";
+import { useFotos } from "@/lib/useFotos";
 
 const PASSOS: { status: Status | "recebido"; nome: string }[] = [
   { status: "recebido", nome: "Recebido" },
@@ -82,6 +83,52 @@ function Passo({ nome, feito, corrente, hora, extra }: { nome: string; feito?: b
       </div>
     </div>
   );
+}
+
+function AntesDepois({ antes, depois }: { antes?: string; depois?: string }) {
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {[
+        ["Antes", antes],
+        ["Depois", depois],
+      ].map(([rot, src]) => (
+        <figure key={rot}>
+          {src ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt={`Foto ${rot}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+          ) : (
+            <div className="aspect-[4/3] w-full animate-pulse rounded-lg bg-slate-200" aria-label="Carregando foto" />
+          )}
+          <figcaption className="mt-0.5 text-center text-[11px] text-suave">{rot}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+/** Foto do depois com Confirmar/Contestar (RF010), ou o antes e depois de um pedido resolvido. */
+function Conclusao({ o, aoConfirmar, aoContestar }: { o: Ocorrencia; aoConfirmar: (o: Ocorrencia) => void; aoContestar: (o: Ocorrencia) => void }) {
+  const ativo = o.status === "aguardando_confirmacao" || o.status === "encerrado";
+  const f = useFotos(o, ativo);
+  if (o.status === "aguardando_confirmacao") {
+    return (
+      <div className="mt-3 rounded-xl border border-marca/30 bg-marca-clara/50 p-3">
+        <p className="text-[13px] font-semibold">A equipe concluiu o serviço. Está resolvido?</p>
+        <AntesDepois antes={f.foto} depois={f.fotoDepois} />
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button onClick={() => aoConfirmar(o)} className="flex items-center justify-center gap-1.5 rounded-lg bg-ok py-2.5 text-[13px] font-semibold text-white">
+            <ThumbsUp className="h-4 w-4" /> Confirmar
+          </button>
+          <button onClick={() => aoContestar(o)} className="flex items-center justify-center gap-1.5 rounded-lg border border-perigo/40 bg-white py-2.5 text-[13px] font-semibold text-perigo">
+            <ThumbsDown className="h-4 w-4" /> Contestar
+          </button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-suave">Você tem 7 dias para confirmar ou contestar (RF010).</p>
+      </div>
+    );
+  }
+  if (o.status === "encerrado" && f.temDepois) return <div className="mt-1"><AntesDepois antes={f.foto} depois={f.fotoDepois} /></div>;
+  return null;
 }
 
 export function TelaPedidos({
@@ -164,47 +211,7 @@ export function TelaPedidos({
                 <div className="border-t border-slate-100 px-3 pb-3 pt-3">
                   <LinhaDoTempo o={o} />
 
-                  {o.status === "aguardando_confirmacao" && o.fotoDepois && (
-                    <div className="mt-3 rounded-xl border border-marca/30 bg-marca-clara/50 p-3">
-                      <p className="text-[13px] font-semibold">A equipe concluiu o serviço. Está resolvido?</p>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        {[
-                          ["Antes", o.foto ?? o.miniatura],
-                          ["Depois", o.fotoDepois],
-                        ].map(([rot, src]) => (
-                          <figure key={rot}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={src} alt={`Foto ${rot}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                            <figcaption className="mt-0.5 text-center text-[11px] text-suave">{rot}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <button onClick={() => aoConfirmar(o)} className="flex items-center justify-center gap-1.5 rounded-lg bg-ok py-2.5 text-[13px] font-semibold text-white">
-                          <ThumbsUp className="h-4 w-4" /> Confirmar
-                        </button>
-                        <button onClick={() => aoContestar(o)} className="flex items-center justify-center gap-1.5 rounded-lg border border-perigo/40 bg-white py-2.5 text-[13px] font-semibold text-perigo">
-                          <ThumbsDown className="h-4 w-4" /> Contestar
-                        </button>
-                      </div>
-                      <p className="mt-1.5 text-[11px] text-suave">Você tem 7 dias para confirmar ou contestar (RF010).</p>
-                    </div>
-                  )}
-
-                  {o.status === "encerrado" && o.fotoDepois && (
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      {[
-                        ["Antes", o.foto ?? o.miniatura],
-                        ["Depois", o.fotoDepois],
-                      ].map(([rot, src]) => (
-                        <figure key={rot}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={src} alt={`Foto ${rot}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                          <figcaption className="mt-0.5 text-center text-[11px] text-suave">{rot}</figcaption>
-                        </figure>
-                      ))}
-                    </div>
-                  )}
+                  <Conclusao o={o} aoConfirmar={aoConfirmar} aoContestar={aoContestar} />
 
                   {o.status !== "encerrado" && o.status !== "recusado" && (
                     <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[12px] text-suave">

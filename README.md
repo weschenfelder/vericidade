@@ -58,7 +58,5 @@ O site é gerado na máquina (com o `.env.local`, se houver) e enviado para a
 branch `gh-pages`:
 
 ```bash
-NEXT_PUBLIC_BASE_PATH=/vericidade npm run build
-touch out/.nojekyll
-cd out && git init -q -b gh-pages && git add -A && git commit -qm "Publicar" && git push -f https://github.com/weschenfelder/vericidade.git gh-pages
+bash scripts/publicar.sh
 ```

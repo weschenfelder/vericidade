@@ -19,6 +19,8 @@ export interface Repositorio {
   obter(id: string): Promise<Ocorrencia | undefined>;
   criar(o: Ocorrencia): Promise<Ocorrencia>;
   atualizar(id: string, f: (o: Ocorrencia) => Ocorrencia): Promise<Ocorrencia | undefined>;
+  /** Fotos completas. Na nuvem a lista vem sem elas, para ficar leve. */
+  fotos(id: string): Promise<{ foto?: string; fotoDepois?: string }>;
   salvarAvaliacao(a: Avaliacao): Promise<void>;
   listarAvaliacoes(): Promise<Avaliacao[]>;
   apagarMeusDados(segredo: string, dispositivoId: string): Promise<void>;
@@ -97,6 +99,10 @@ const repoLocal: Repositorio = {
     const nova = lista.map((o) => (o.id === id ? (atual = f(o)) : o));
     gravarLocal(nova);
     return atual;
+  },
+  async fotos(id) {
+    const o = lerLocal().find((x) => x.id === id);
+    return { foto: o?.foto, fotoDepois: o?.fotoDepois };
   },
   async salvarAvaliacao(a) {
     const l = JSON.parse(localStorage.getItem(K_AV) || "[]") as Avaliacao[];
@@ -195,6 +201,10 @@ function criarRepoNuvem(sb: SupabaseClient): Repositorio {
       const { dados, foto_depois } = separarFotos(atual);
       await sb.from("ocorrencias").update({ dados, foto_depois }).eq("numero", l.numero);
       return atual;
+    },
+    async fotos(id) {
+      const { data } = await sb.from("ocorrencias").select("foto,foto_depois").eq("dados->>id", id).maybeSingle();
+      return { foto: data?.foto ?? undefined, fotoDepois: data?.foto_depois ?? undefined };
     },
     async salvarAvaliacao(a) {
       const { error } = await sb.from("avaliacoes").insert({ dados: a });
